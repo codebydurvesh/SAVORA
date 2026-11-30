@@ -65,7 +65,8 @@ export async function parseText(opts: ParseTextOptions): Promise<ParseResult> {
             schema: aiParseSchema,
             tier: 'fast',
             temperature: 0,
-            maxTokens: 700,
+            // ~90 tokens per item plus hidden reasoning (gpt-oss counts it against the cap); a flat 700 truncated long lists
+            maxTokens: Math.min(2400, Math.max(700, 400 + 90 * Math.min(40, fragment.split(/[;,\n]/).filter((p) => p.trim()).length))),
             cache: { ttlSec: 21_600 },
             userId: opts.userId,
           });

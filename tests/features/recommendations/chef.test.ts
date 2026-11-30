@@ -316,4 +316,15 @@ describe('POST /api/recommendations/chef', () => {
     expect(prompt).toContain('Garlic (expiring soon)');
     expect(prompt).not.toMatch(/Roasted peanuts|Old milk/);
   });
+
+  it('passes the profile intolerances to the model as a SOFT avoid list (not a ban)', async () => {
+    const u = await createTestUser({ profile: { intolerances: ['lactose'] } });
+    vi.mocked(aiJSON).mockResolvedValue(ai(good()));
+    expect((await post(u.cookie, base)).status).toBe(201);
+    const call = vi.mocked(aiJSON).mock.calls[0][0];
+    const data = JSON.parse(call.prompt.split('\n')[0]);
+    expect(data.softAvoid).toEqual(['lactose']);
+    expect(data.banned).not.toContain('lactose');
+    expect(call.system).toMatch(/softAvoid/);
+  });
 });

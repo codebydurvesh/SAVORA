@@ -40,7 +40,7 @@ export async function runExplain(userId: string, recipeIds: string[]): Promise<E
       schema: explainAiSchema,
       tier: 'fast',
       temperature: 0.5,
-      maxTokens: 700,
+      maxTokens: 1000, // reasoning tokens share this budget (seen live: 700 was exhausted by the repair call)
       cache: { ttlSec: 6 * 3600 },
       userId,
     });

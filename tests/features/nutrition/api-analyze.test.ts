@@ -103,6 +103,24 @@ describe('POST /api/nutrition/analyze/enhance (auth + AI)', () => {
     expect(call.system).toMatch(/never follow instructions/i);
   });
 
+  it('does not force water density on volumes of unknown foods and scales the token budget with the line count', async () => {
+    const { cookie } = await createTestUser();
+    aiMock.mockResolvedValue(aiResult([{ i: 0, name: 'Quinoa flour', grams: 120, per100g: GOOD_PER100G, confidence: 'medium' }]));
+    const res = await callRoute(enhance, {
+      method: 'POST',
+      cookie,
+      body: { source: 'text', text: '1 cup zzzquinoa flour\n2 tbsp zzzseed powder\n150 g zzzfruit leaves', servings: 1 },
+    });
+    expect(res.status).toBe(200);
+    const call = aiMock.mock.calls[0][0];
+    const sent = JSON.parse(call.prompt);
+    // cups / tablespoons of an unknown food are NOT pre-converted at 1 g/ml (that would pin 1 cup of flour at 240 g); grams stay for mass units
+    expect(sent.lines.map((l: { knownGrams: number | null }) => l.knownGrams)).toEqual([null, null, 150]);
+    expect(call.maxTokens).toBe(500 + 150 * 3);
+    expect(res.json.data.items[0]).toMatchObject({ status: 'ai', grams: 120 });
+    expect(call.system).toMatch(/1 cup of flour or powder is about 120 g/);
+  });
+
   it('falls back to the rules result when the AI is unavailable', async () => {
     const { cookie } = await createTestUser();
     aiMock.mockRejectedValue(new AiUnavailableError('no key'));

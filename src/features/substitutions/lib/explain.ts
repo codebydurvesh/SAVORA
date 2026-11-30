@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { aiJSON, AiUnavailableError } from '@/lib/ai';
+import { keepValid } from '@/lib/ai/json';
 import { SubstitutionExplanation } from '@/models/SubstitutionExplanation';
 import { POPULAR_SWAPS } from '../data/popular';
 import { ROLE_SCIENCE } from '../data/roles';
@@ -16,17 +17,19 @@ import { EXPLAIN_SYSTEM, explainPrompt } from './prompts';
 import { buildWhy } from './ranking';
 import { keyOf, sanitizeLabel } from './text';
 
+const cut = (max: number) => (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, max) : v);
+const textList = (max: number, items: number) =>
+  z.preprocess((v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.trim()).map((x: string) => x.trim().slice(0, max)).slice(0, items) : []), z.array(z.string().max(max)).max(items));
+
+/** Tolerant: "1" for the id, a wordy sentence, five bullets - normalised or trimmed, not a reason to throw the reply away. */
+const explainItem = z.object({
+  id: z.preprocess((v) => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v), z.number().int()),
+  why: z.preprocess(cut(400), z.string().min(5).max(400)),
+  science: textList(200, 4),
+  tips: textList(200, 3),
+});
 export const ExplainSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        id: z.number().int(),
-        why: z.string().min(5).max(400),
-        science: z.array(z.string().max(200)).max(4).default([]),
-        tips: z.array(z.string().max(200)).max(3).default([]),
-      })
-    )
-    .max(8),
+  items: z.preprocess((v) => keepValid(v, explainItem, 8), z.array(explainItem).min(1).max(8)),
 });
 
 export interface PairInput {

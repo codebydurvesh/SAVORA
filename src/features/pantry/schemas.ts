@@ -1,5 +1,6 @@
 /** zod schemas shared by the API routes and the browser forms. CLIENT-SAFE (no food catalogue, no DB). */
 import { z } from 'zod';
+import { keepValid } from '@/lib/ai/json';
 import {
   MAX_BATCH,
   MAX_PARSE_CHARS,
@@ -120,20 +121,47 @@ export const cookBody = z
 
 export const analyticsQuery = z.object({ weeks: z.coerce.number().int().min(4).max(26).default(8) });
 
-/** AI output for quick-add (call 1). */
+const AI_UNITS = ['g', 'kg', 'ml', 'l', 'piece', 'bunch', 'pack', 'dozen'] as const;
+const UNIT_WORDS: Record<(typeof AI_UNITS)[number], string> = {
+  g: 'g gm gms gram grams',
+  kg: 'kg kgs kilo kilos kilogram kilograms',
+  ml: 'ml mls millilitre millilitres milliliter milliliters',
+  l: 'l lt ltr litre litres liter liters',
+  piece: 'piece pieces pc pcs no nos unit units item items whole',
+  bunch: 'bunch bunches',
+  pack: 'pack packs packet packets pkt box boxes sachet sachets bag bags bottle bottles tin tins can cans jar jars carton cartons',
+  dozen: 'dozen dozens doz',
+};
+const UNIT_LOOKUP = new Map<string, (typeof AI_UNITS)[number]>(
+  (Object.entries(UNIT_WORDS) as [(typeof AI_UNITS)[number], string][]).flatMap(([unit, words]) => words.split(' ').map((w) => [w, unit] as const))
+);
+const asNumber = (v: unknown): number | undefined => {
+  const n = typeof v === 'string' ? parseFloat(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
+};
+
+/**
+ * AI output for quick-add (call 1). Tolerant on purpose: models say "pcs" / "packet" / null / "2" / "true", and one such value
+ * must not discard the whole reply. Unknown units / locations become "not given", a missing quantity becomes 1, bad rows are dropped.
+ */
+const aiParseItem = z.object({
+  name: z.preprocess((v) => (typeof v === 'string' ? v.trim().slice(0, 60) : v), z.string().min(1).max(60)),
+  quantity: z.preprocess((v) => {
+    const n = asNumber(v);
+    return n !== undefined && n > 0 ? Math.min(n, 100_000) : 1;
+  }, z.number().gt(0).max(100_000)),
+  unit: z.preprocess((v) => (typeof v === 'string' ? UNIT_LOOKUP.get(v.trim().toLowerCase().replace(/\.$/, '')) : undefined), z.enum(AI_UNITS).optional()).optional(),
+  location: z
+    .preprocess((v) => (typeof v === 'string' && (PANTRY_LOCATIONS as readonly string[]).includes(v.trim().toLowerCase()) ? v.trim().toLowerCase() : undefined), z.enum(PANTRY_LOCATIONS).optional())
+    .optional(),
+  opened: z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : typeof v === 'boolean' ? v : undefined), z.boolean().optional()).optional(),
+  daysUntilExpiry: z.preprocess((v) => {
+    const n = asNumber(v);
+    return n === undefined ? undefined : Math.min(1095, Math.max(0, Math.round(n)));
+  }, z.number().int().min(0).max(1095).optional()).optional(),
+});
 export const aiParseSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        name: z.string().min(1).max(60),
-        quantity: z.coerce.number().gt(0).max(100_000),
-        unit: z.enum(['g', 'kg', 'ml', 'l', 'piece', 'bunch', 'pack', 'dozen']).optional(),
-        location: z.enum(PANTRY_LOCATIONS).optional(),
-        opened: z.boolean().optional(),
-        daysUntilExpiry: z.number().int().min(0).max(1095).optional(),
-      })
-    )
-    .max(40),
+  items: z.preprocess((v) => keepValid(v, aiParseItem, 40), z.array(aiParseItem).max(40)),
 });
 
 /** AI output for the Leftover Chef (call 2). */

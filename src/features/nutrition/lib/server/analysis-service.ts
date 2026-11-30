@@ -5,6 +5,7 @@
  */
 import { ApiError } from '@/lib/api';
 import { aiJSON, scorePromptInjection } from '@/lib/ai';
+import { isVolumeUnit } from '@/lib/food';
 import { logSecurityEvent } from '@/lib/security/audit';
 import { Recipe } from '@/models/Recipe';
 import type { AiEstimate, NutritionAnalysis, RecipeSummary } from '../../types';
@@ -52,8 +53,10 @@ export async function enhanceEntries(entries: Entry[], ctx: EnhanceContext): Pro
   const expected: ExpectedLine[] = [];
   rules.items.forEach((item, index) => {
     if (item.status !== 'unknown' || expected.length >= MAX_AI_LINES) return;
-    const known = entries[index].parsed.grams;
-    expected.push({ index, text: item.raw, knownGrams: known !== null && known > 0 ? known : null });
+    const { grams: known, unit } = entries[index].parsed;
+    // toGrams() treats a volume of an UNKNOWN food as water (1 g/ml): "1 cup quinoa flour" would be forced to 240 g and
+    // "2 tbsp powder" to 30 g. Only trust grams that came from a mass / count unit; for volumes let the model apply a density.
+    expected.push({ index, text: item.raw, knownGrams: known !== null && known > 0 && !isVolumeUnit(unit) ? known : null });
   });
   if (expected.length === 0) return { ...rules, meta: { engine: 'rules', aiSkipped: 'no_unknowns' } };
 
@@ -83,7 +86,8 @@ export async function enhanceEntries(entries: Entry[], ctx: EnhanceContext): Pro
       schema: estimateOutput,
       tier: 'fast',
       temperature: 0.1,
-      maxTokens: 900,
+      // ~100 tokens per estimated line plus hidden reasoning (gpt-oss counts it): a flat 900 truncated lists of 7+ unknown lines.
+      maxTokens: Math.min(2600, 500 + 150 * expected.length),
       cache: { ttlSec: 7 * 86400 },
       userId: ctx.userId,
     });

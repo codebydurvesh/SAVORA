@@ -479,3 +479,21 @@ export function fuzzyIndexStats(): { vocabulary: number; lastQueryVisited: numbe
 export function isEngineBuilt(): boolean {
   return engine !== null;
 }
+
+/** Words an LLM uses instead of the EU-14 ids ("wheat", "dairy", "soya", "tree nuts", "shellfish", "sulfites" ...). */
+const ALLERGEN_ALIASES: Record<string, AllergenId> = {
+  wheat: 'gluten', barley: 'gluten', rye: 'gluten', oats: 'gluten', cereals_containing_gluten: 'gluten',
+  crustacean: 'crustaceans', shellfish: 'crustaceans', shrimp: 'crustaceans', prawn: 'crustaceans', prawns: 'crustaceans',
+  egg: 'eggs', peanut: 'peanuts', groundnut: 'peanuts', groundnuts: 'peanuts',
+  soya: 'soy', soybean: 'soy', soybeans: 'soy', soya_beans: 'soy',
+  dairy: 'milk', lactose: 'milk', milk_products: 'milk',
+  nuts: 'tree_nuts', nut: 'tree_nuts', tree_nut: 'tree_nuts', treenuts: 'tree_nuts',
+  sulphite: 'sulphites', sulfite: 'sulphites', sulfites: 'sulphites', sulphur_dioxide: 'sulphites',
+  mollusc: 'molluscs', mollusk: 'molluscs', mollusks: 'molluscs', sesame_seeds: 'sesame',
+};
+
+/** Maps an allergen id or a common alias to the canonical EU-14 id; `undefined` when the word is not an allergen. Pure. */
+export function allergenIdFromWord(word: unknown): AllergenId | undefined {
+  const k = String(word ?? '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+  return (ALLERGEN_IDS as readonly string[]).includes(k) ? (k as AllergenId) : ALLERGEN_ALIASES[k];
+}

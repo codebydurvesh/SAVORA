@@ -18,6 +18,7 @@ export const CHEF_SYSTEM = `You are a careful home-cooking recipe developer. Inv
 Rules:
 - Use EVERY ingredient in "mustUse" as a real component of the dish. "mayUse" items are optional extras (use the ones that fit, especially those marked as expiring).
 - NEVER use anything in "banned", including its derivatives. Respect "diet" strictly.
+- "softAvoid" lists the cook's intolerances: keep them out of the dish unless the cook put them in "mustUse" (e.g. lactose: use a lactose-free or plant-based alternative for milk, cream or yogurt).
 - prepTime + cookTime must not exceed "maxMinutes". The recipe serves "servings" people.
 - Every ingredient needs a realistic quantity with a unit, e.g. "200 g", "1 tbsp", "2 medium". Salt, oil, water and common spices are always available.
 - Steps are short imperative actions with heat levels and timings. No brand names, no links, no markdown, no emojis.
@@ -35,6 +36,8 @@ export interface ChefPromptInput {
   /** allergen ids + disliked words */
   bannedAllergens: string[];
   bannedWords: string[];
+  /** intolerances (soft): avoided where possible, never a hard failure */
+  softAvoid?: string[];
   servings: number;
   difficulty?: string;
   notes?: string;
@@ -54,6 +57,7 @@ export function chefPrompt(i: ChefPromptInput): string {
     category: i.category ?? null,
     diet: i.diet,
     banned,
+    ...(i.softAvoid?.length ? { softAvoid: i.softAvoid } : {}),
     servings: i.servings,
     difficulty: i.difficulty ?? null,
     ...(i.issues?.length ? { issuesToFix: i.issues } : {}),
