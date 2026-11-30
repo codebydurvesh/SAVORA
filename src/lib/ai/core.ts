@@ -140,14 +140,18 @@ export async function aiJSON<T>(opts: {
       if (!stripThink(first.content).trim()) throw new GroqError('empty completion', { kind: 'empty' });
 
       let outcome = parseAndValidate(first.content, schema);
+      let firstIssues: string | undefined;
       if (!outcome.ok && !repairUsed) {
         repairUsed = true; // at most ONE repair per aiJSON call
+        firstIssues = outcome.issues;
         const repairMessages: Msg[] = [
           ...messages,
           { role: 'assistant', content: first.content.slice(0, 4000) },
           { role: 'user', content: `Your previous reply could not be used: ${outcome.issues}. Reply again with ONLY the corrected JSON, matching the required shape exactly.` },
         ];
-        const second = await chatCompletion(model, buildPayload(model, repairMessages, gen), deadline);
+        // The repair prompt is longer (it carries the bad reply) and gpt-oss reasons again; reasoning tokens count against
+        // max_completion_tokens, so give the repair 1.5x the budget (seen live: an empty repair reply on a 700-token cap).
+        const second = await chatCompletion(model, buildPayload(model, repairMessages, { ...gen, maxTokens: Math.round(gen.maxTokens * 1.5) }), deadline);
         promptTokens += second.promptTokens;
         completionTokens += second.completionTokens;
         outcome = parseAndValidate(second.content, schema);
@@ -158,7 +162,8 @@ export async function aiJSON<T>(opts: {
         await logUsage({ feature, model, promptTokens, completionTokens, latencyMs: Date.now() - started, ok: true, userId });
         return { data: outcome.data, model, cached: false };
       }
-      lastError = new Error(`model output failed validation: ${outcome.issues}`);
+      // Keep BOTH attempts' diagnostics: the repair's complaint alone ("Empty response") hides why the first reply failed.
+      lastError = new Error(`model output failed validation: ${firstIssues ? `first reply: ${firstIssues}; repair: ` : ''}${outcome.issues}`);
       await logUsage({ feature, model, promptTokens, completionTokens, latencyMs: Date.now() - started, ok: false, error: lastError, userId });
     } catch (e) {
       if (e instanceof AiUnavailableError) throw e;

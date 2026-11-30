@@ -243,6 +243,17 @@ export function isObjectSchema(schema: ZodTypeAny): boolean {
   return describeSchema(schema).trimStart().startsWith('{');
 }
 
+/**
+ * For TOLERANT AI-output schemas: drop malformed items from an array and trim extras beyond the maximum, but only when something usable
+ * remains. An all-bad array is returned untouched so the schema fails and the repair step can ask the model to fix it.
+ */
+export function keepValid(value: unknown, item: ZodTypeAny, max: number): unknown {
+  if (!Array.isArray(value)) return value;
+  const good = value.filter((x) => item.safeParse(x).success);
+  if (value.length > 0 && good.length === 0) return value;
+  return good.slice(0, max);
+}
+
 /** "path: message; path: message" (max ~700 chars) for the repair prompt. */
 export function zodIssuesText(error: ZodError): string {
   return error.issues

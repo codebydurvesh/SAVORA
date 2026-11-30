@@ -5,11 +5,16 @@
 import { z } from 'zod';
 import { SLOT_LABEL, SLOT_ORDER, type Slot } from './config';
 
-const alias = z.string().regex(/^r\d{1,3}$/);
+/** "r12", "R12", "r12 - Paneer Tikka" all mean alias r12; a string that holds no rN alias is still rejected. */
+const alias = z.preprocess((v) => {
+  const m = typeof v === 'string' ? v.match(/\br(\d{1,3})\b/i) : null;
+  return m ? 'r' + m[1] : v; // anything else stays as given and fails the regex (the repair step then asks for an rN alias)
+}, z.string().regex(/^r\d{1,3}$/).nullable());
+const cut = (max: number) => (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, max) : v);
 
 export const aiPlanSchema = z.object({
-  themeTitle: z.string().max(80),
-  rationale: z.string().max(500),
+  themeTitle: z.preprocess(cut(80), z.string().max(80)),
+  rationale: z.preprocess(cut(500), z.string().max(500)),
   days: z
     .array(
       z.object({
@@ -22,7 +27,9 @@ export const aiPlanSchema = z.object({
     )
     .min(1)
     .max(7),
-  tips: z.array(z.string().max(160)).max(4).default([]),
+  tips: z
+    .preprocess((v) => (Array.isArray(v) ? v.filter((t) => typeof t === 'string').map((t) => t.slice(0, 160)).slice(0, 4) : []), z.array(z.string().max(160)).max(4))
+    .default([]),
 });
 export type AiPlan = z.infer<typeof aiPlanSchema>;
 

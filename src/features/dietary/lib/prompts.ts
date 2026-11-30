@@ -4,6 +4,8 @@
  * zod-validated and every finding must quote the label (see ai-merge.ts for the grounding check).
  */
 import { z } from 'zod';
+import { keepValid } from '@/lib/ai/json';
+import { allergenIdFromWord } from '@/lib/food/allergens';
 import { ALLERGEN_IDS, DIET_IDS } from '@/lib/food/types';
 import { ProfilePatchSchema } from './profile';
 
@@ -19,26 +21,35 @@ export const LABEL_SYSTEM_PROMPT = [
 
 export const labelUserPrompt = (label: string) => `<label>\n${label}\n</label>`;
 
+const aiFinding = z.object({
+  allergen: z.preprocess(allergenIdFromWord, z.enum(ALLERGEN_IDS)),
+  kind: z.preprocess((v) => (/may|trace|shared|facility/i.test(String(v ?? '')) ? 'may_contain' : 'contains'), z.enum(['contains', 'may_contain'])),
+  evidence: z.preprocess((v) => String(v ?? '').trim().slice(0, 120), z.string().min(1).max(120)),
+  confidence: z.preprocess((v) => {
+    const n = typeof v === 'string' ? parseFloat(v) : v;
+    if (typeof n !== 'number' || !Number.isFinite(n)) return 0.7;
+    return n > 1 && n <= 100 ? n / 100 : Math.min(1, Math.max(0, n)); // "90" / "90%" style percentages
+  }, z.number().min(0).max(1)),
+});
+
+/**
+ * Tolerant on purpose: one finding with an unknown allergen word, a long quote or a quoted number must not discard the whole
+ * second opinion (the label would then fall back to rules only). Unusable findings are dropped; the grounding check in
+ * ai-merge still requires every kept finding to quote the label.
+ */
 export const AiLabelSchema = z.object({
-  findings: z
-    .array(
-      z.object({
-        allergen: z.enum(ALLERGEN_IDS),
-        kind: z.enum(['contains', 'may_contain']),
-        evidence: z.string().max(120),
-        confidence: z.number().min(0).max(1),
-      })
-    )
-    .max(30),
-  unclearIngredients: z.array(z.string().max(80)).max(10).default([]),
-  notes: z.string().max(240).optional(),
+  findings: z.preprocess((v) => keepValid(v, aiFinding, 30), z.array(aiFinding).max(30)),
+  unclearIngredients: z
+    .preprocess((v) => (Array.isArray(v) ? v.map((x) => String(x ?? '').trim().slice(0, 80)).filter(Boolean).slice(0, 10) : []), z.array(z.string().max(80)).max(10))
+    .default([]),
+  notes: z.preprocess((v) => (typeof v === 'string' ? v.slice(0, 240) : undefined), z.string().max(240).optional()).optional(),
 });
 
 export type AiLabelOutput = z.infer<typeof AiLabelSchema>;
 export type AiLabelFinding = AiLabelOutput['findings'][number];
 
 /** `aiJSON` options shared by the scan route and the tests. */
-export const LABEL_AI = { feature: 'dietary.scan', tier: 'fast' as const, temperature: 0, maxTokens: 700, cache: { ttlSec: 7 * 24 * 3600 } };
+export const LABEL_AI = { feature: 'dietary.scan', tier: 'fast' as const, temperature: 0, maxTokens: 1100, cache: { ttlSec: 7 * 24 * 3600 } };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // "Describe yourself" -> profile suggestion

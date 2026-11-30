@@ -109,7 +109,8 @@ export const coachQuery = z.object({ end: daySchema });
 
 // ------------------------------------------------------------------ AI outputs
 
-const num = z.number().finite();
+// numeric strings ("12.5") are accepted: models sometimes quote numbers, and one quoted value must not sink the whole reply
+const num = z.preprocess((v) => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : v), z.number().finite());
 
 export const estimateOutput = z.object({
   items: z

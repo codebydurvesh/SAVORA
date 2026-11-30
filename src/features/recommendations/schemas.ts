@@ -1,5 +1,6 @@
 /** zod request schemas shared by the API routes and the browser client. */
 import { z } from 'zod';
+import { keepValid } from '@/lib/ai/json';
 import { DIET_IDS } from '@/lib/food/types';
 import { RECIPE_CATEGORIES, RECIPE_DIFFICULTIES } from '@/lib/constants';
 import { FLAVOR_TRAITS, INTERACTION_SOURCES, INTERACTION_TYPES, REC_MODES, VIBES } from './types';
@@ -147,6 +148,23 @@ export const generatedRecipeSchema = z.object({
 });
 export type GeneratedRecipe = z.infer<typeof generatedRecipeSchema>;
 
+/** Cut at a word boundary instead of rejecting: models routinely overshoot a "140 characters" instruction by a few words. */
+const clip = (max: number) => (s: string): string => {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1);
+  const sp = cut.lastIndexOf(' ');
+  return `${(sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:-]+$/, '')}…`;
+};
+
+const explainItem = z.object({
+  id: z.preprocess((v) => (typeof v === 'number' ? String(v) : v), z.string().max(40)),
+  text: z.string().trim().min(3).transform(clip(160)),
+});
+
+/** One malformed / extra item never costs the whole reply (and a repair round-trip): bad items are dropped, extras trimmed. */
 export const explainAiSchema = z.object({
-  items: z.array(z.object({ id: z.string().max(40), text: z.string().trim().min(3).max(160) })).max(6),
+  items: z.preprocess(
+    (v) => keepValid(v, explainItem, 6),
+    z.array(explainItem).min(1).max(6)
+  ),
 });

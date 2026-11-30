@@ -173,6 +173,22 @@ describe('validation and repair', () => {
     expect(repairMessages.at(-1)?.content).toMatch(/corrected JSON/i);
   });
 
+  it('gives the repair call 1.5x the token budget (reasoning tokens share max_completion_tokens)', async () => {
+    const replies = ['{"nope":1}', VALID];
+    const { calls } = installFetch(() => chat(replies.shift() as string));
+    await aiJSON({ ...base, maxTokens: 700 });
+    expect(calls[0].body?.max_completion_tokens).toBe(700);
+    expect(calls[1].body?.max_completion_tokens).toBe(1050);
+  });
+
+  it('logs BOTH the first reply and the repair diagnostics when the model never validates', async () => {
+    const replies = ['{"title":"Dal","servings":"two"}', '', '{"nope":1}', '{"nope":2}'];
+    installFetch(() => chat(replies.shift() as string));
+    await expect(aiJSON(base)).rejects.toBeInstanceOf(AiUnavailableError);
+    const failures = vi.mocked(store.logUsage).mock.calls.map((c) => c[0]).filter((e) => !e.ok);
+    expect(String((failures[0].error as Error).message)).toMatch(/first reply: .*servings.*repair: /);
+  });
+
   it('repairs invalid JSON syntax too', async () => {
     const replies = ['I cannot comply, sorry', VALID];
     const { calls } = installFetch(() => chat(replies.shift() as string));

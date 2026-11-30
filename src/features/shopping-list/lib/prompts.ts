@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { keepValid } from '@/lib/ai/json';
 
 /** Strip control chars / newlines / backticks / braces, collapse spaces, cap length. Returns '' for junk. */
 export function sanitizeForPrompt(input: string, max = 40): string {
@@ -40,16 +41,20 @@ export function buildSuggestPrompt(input: SuggestPromptInput): string {
   })}`;
 }
 
+const cut = (max: number) => (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, max) : v);
+
+/** Tolerant: an over-long reason or a quoted confidence must not discard the reply; unusable rows are dropped. */
+const suggestionItem = z.object({
+  name: z.preprocess(cut(60), z.string().min(2).max(60)),
+  reason: z.preprocess(cut(140), z.string().min(3).max(140)),
+  category: z.preprocess(cut(30), z.string().max(30).optional()).optional(),
+  confidence: z.preprocess((v) => {
+    const n = typeof v === 'string' ? parseFloat(v) : v;
+    return typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n > 1 && n <= 100 ? n / 100 : n)) : 0.6;
+  }, z.number().min(0).max(1)),
+});
+
 export const suggestionsSchema = z.object({
-  suggestions: z
-    .array(
-      z.object({
-        name: z.string().min(2).max(60),
-        reason: z.string().min(3).max(140),
-        category: z.string().max(30).optional(),
-        confidence: z.number().min(0).max(1).default(0.6),
-      })
-    )
-    .max(8),
+  suggestions: z.preprocess((v) => keepValid(v, suggestionItem, 8), z.array(suggestionItem).max(8)),
 });
 export type AiSuggestions = z.infer<typeof suggestionsSchema>;

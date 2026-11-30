@@ -5,7 +5,8 @@
  */
 import { z } from 'zod';
 import { aiJSON, AiUnavailableError } from '@/lib/ai';
-import { ALLERGEN_IDS, findFood, type AllergenId, type FoodCategory, type FoodItem } from '@/lib/food';
+import { keepValid } from '@/lib/ai/json';
+import { ALLERGEN_IDS, allergenIdFromWord, findFood, type AllergenId, type FoodCategory, type FoodItem } from '@/lib/food';
 import type {
   Candidate,
   CommunityIndex,
@@ -32,27 +33,50 @@ import { capitalize, keyOf, sanitizeLabel, slugify, tokens } from './text';
 const allergenEnum = z.enum(ALLERGEN_IDS);
 const contextEnum = z.enum(CONTEXTS);
 
+const cut = (max: number) => (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, max) : v);
+const numberish = (v: unknown): number | undefined => {
+  const n = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v;
+  return typeof n === 'number' && Number.isFinite(n) ? n : undefined;
+};
+/** "true" / "yes" strings count as booleans; anything else stays invalid (a safety flag is never guessed - the row is dropped). */
+const flag = z.preprocess((v) => (v === 'true' || v === 'yes' ? true : v === 'false' || v === 'no' ? false : v), z.boolean());
+/** 0-3 impact scale: "2", 2.4 and 5 are normalised; a missing value means a middling 2. */
+const impact = z.preprocess((v) => {
+  const n = numberish(v);
+  return n === undefined ? 2 : Math.min(3, Math.max(0, Math.round(n)));
+}, z.number().int().min(0).max(3));
+
+/**
+ * Real model output is messier than the contract: "1:1" or "1.5" quoted as strings, "pcs", allergen words such as "wheat" or
+ * "dairy", an unknown context. Those are normalised instead of failing the whole reply; a substitute that is still unusable
+ * (no name / ratio / declared flags) is dropped, and the reply fails (repair, then rules fallback) only if none survive.
+ */
+const suggestItem = z.object({
+  name: z.preprocess(cut(80), z.string().min(2).max(80)),
+  ratio: z.preprocess((v) => numberish(v) ?? v, z.number().min(0.1).max(5)),
+  per: z.preprocess(cut(100), z.string().max(100).optional()).optional(),
+  notes: z.preprocess((v) => (typeof v === 'string' ? v.trim().slice(0, 200) : ''), z.string().max(200)),
+  contexts: z.preprocess((v) => {
+    const raw = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[\s,/|]+/) : [];
+    const ok = [...new Set(raw.map((x) => String(x).toLowerCase().trim()).filter((x) => (CONTEXTS as readonly string[]).includes(x)))];
+    return ok.length ? ok : [...CONTEXTS];
+  }, z.array(contextEnum).min(1)),
+  flavourImpact: impact,
+  textureImpact: impact,
+  allergens: z.preprocess(
+    (v) => (Array.isArray(v) ? [...new Set(v.map(allergenIdFromWord).filter((a): a is AllergenId => a !== undefined))] : []),
+    z.array(allergenEnum)
+  ),
+  vegan: flag,
+  vegetarian: flag,
+  glutenFree: flag,
+  dairyFree: flag,
+  nutFree: flag,
+});
+
 export const SuggestSchema = z.object({
-  canonical: z.string().max(80).default(''),
-  substitutes: z
-    .array(
-      z.object({
-        name: z.string().min(2).max(80),
-        ratio: z.number().min(0.1).max(5),
-        per: z.string().max(100).optional(),
-        notes: z.string().max(200).default(''),
-        contexts: z.array(contextEnum).min(1),
-        flavourImpact: z.number().int().min(0).max(3),
-        textureImpact: z.number().int().min(0).max(3),
-        allergens: z.array(allergenEnum).default([]),
-        vegan: z.boolean(),
-        vegetarian: z.boolean(),
-        glutenFree: z.boolean(),
-        dairyFree: z.boolean(),
-        nutFree: z.boolean(),
-      })
-    )
-    .max(6),
+  canonical: z.preprocess((v) => (typeof v === 'string' ? v.trim().slice(0, 80) : ''), z.string().max(80)).default(''),
+  substitutes: z.preprocess((v) => keepValid(v, suggestItem, 6), z.array(suggestItem).min(1).max(6)),
 });
 export type SuggestOutput = z.infer<typeof SuggestSchema>;
 

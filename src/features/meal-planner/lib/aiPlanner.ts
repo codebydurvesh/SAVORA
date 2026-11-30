@@ -96,7 +96,7 @@ export async function proposeWithAi(
     schema: aiPlanSchema,
     tier: 'smart',
     temperature: 0.6,
-    maxTokens: 900,
+    maxTokens: 1500, // 7 days x up to 4 slots + rationale + hidden reasoning (631 of 900 tokens used live with 3 slots)
     cache: { ttlSec: 6 * 3600 },
     userId: p.userId,
   });

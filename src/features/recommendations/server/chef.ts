@@ -159,6 +159,7 @@ export async function runChef(input: ChefRequest, userId: string): Promise<ChefR
             diet: effectiveDiet,
             bannedAllergens: cons.allergens,
             bannedWords: cons.disliked,
+            softAvoid: cons.intolerances,
             servings: input.servings,
             difficulty: input.difficulty,
             notes: input.notes,

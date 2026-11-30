@@ -73,7 +73,7 @@ export async function suggestForList(listId: string, who: SuggestCaller, opts: {
         schema: suggestionsSchema,
         tier: 'fast',
         temperature: 0.3,
-        maxTokens: 500,
+        maxTokens: 900, // reasoning tokens share the cap (a 500 cap was hit exactly in a live call)
         cache: opts.refresh ? false : { ttlSec: CACHE_TTL_SEC },
         userId: who.userId,
       });
