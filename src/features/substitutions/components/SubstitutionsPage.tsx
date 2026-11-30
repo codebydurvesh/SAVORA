@@ -211,7 +211,7 @@ export default function SubstitutionsPage() {
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="space-y-5 lg:col-span-2">
+          <div className="min-w-0 space-y-5 lg:col-span-2">
             <SearchPanel
               initialText={submitted?.ingredient ?? ''}
               filters={filters}
@@ -319,7 +319,7 @@ export default function SubstitutionsPage() {
             )}
           </div>
 
-          <aside className="space-y-5">
+          <aside className="min-w-0 space-y-5">
             {data && data.substitutes.length > 0 && <EgoGraph source={data.resolved?.name ?? data.ingredient} items={data.substitutes} onPick={(name) => submit(name)} />}
             <PopularSwaps onPick={(name) => submit(name)} />
           </aside>

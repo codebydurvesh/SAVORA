@@ -116,6 +116,8 @@ export default function RecipeDetailPage() {
         setTimeout(() => setCopied(false), 2000);
       } catch (err) {
         console.error('Failed to copy:', err);
+        // clipboard blocked (permissions / insecure context): let the person copy the link by hand instead of failing silently
+        window.prompt('Copy this link', url);
       }
     }
   };
@@ -132,7 +134,8 @@ export default function RecipeDetailPage() {
     return (
       <div className="flex min-h-[60vh] items-center justify-center px-4">
         <div className="text-center">
-          <h2 className="mb-2 text-2xl font-serif font-bold text-savora-brown-800">{error || 'Recipe not found'}</h2>
+          <h1 className="mb-2 text-2xl font-serif font-bold text-savora-brown-800">Recipe not found</h1>
+          <p className="mb-4 text-savora-brown-500">We could not open that recipe. It may have been removed, or the link is incomplete.</p>
           <Link href="/recipes" className="link">
             Back to recipes
           </Link>

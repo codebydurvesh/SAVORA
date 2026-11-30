@@ -56,7 +56,7 @@ function IngredientCard({ ingredient }: { ingredient: IngredientDTO }) {
 
         <div className="mt-auto">
           {isInCart ? (
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -79,7 +79,7 @@ function IngredientCard({ ingredient }: { ingredient: IngredientDTO }) {
               <span className="text-sm font-medium text-savora-green-600">In cart</span>
             </div>
           ) : (
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -100,7 +100,7 @@ function IngredientCard({ ingredient }: { ingredient: IngredientDTO }) {
                 </button>
               </div>
 
-              <button type="button" onClick={handleAddToCart} className="btn-primary flex-1 py-2 text-sm">
+              <button type="button" onClick={handleAddToCart} className="btn-primary min-w-[5rem] flex-1 py-2 text-sm">
                 Add
               </button>
             </div>

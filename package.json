@@ -15,7 +15,8 @@
     "attack:sim": "tsx security/attack-simulator/index.ts",
     "attack:sim:api": "tsx security/attack-simulator/index.ts --mode=api",
     "attack:sim:visual": "tsx security/attack-simulator/index.ts --mode=visual",
-    "pw:install": "playwright install chromium"
+    "pw:install": "playwright install chromium",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

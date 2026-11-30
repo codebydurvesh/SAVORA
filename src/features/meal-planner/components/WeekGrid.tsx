@@ -124,7 +124,7 @@ export default function WeekGrid({ plan, todayIndex, actions }: { plan: PlanView
     <div data-testid="week-grid">
       {/* desktop */}
       <div className="hidden overflow-x-auto md:block">
-        <div className="grid min-w-[860px] grid-cols-[72px_repeat(7,minmax(0,1fr))] gap-2">
+        <div className="grid min-w-[780px] grid-cols-[64px_repeat(7,minmax(0,1fr))] gap-2">
           <div />
           {plan.days.map((d) => (
             <div key={d.dayIndex} className={cn('rounded-xl px-2 py-1.5 text-center', d.dayIndex === todayIndex ? 'bg-savora-green-50 ring-1 ring-savora-green-300' : 'bg-savora-beige-50')}>

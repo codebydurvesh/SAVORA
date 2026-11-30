@@ -39,7 +39,7 @@ export default function CartPage() {
         <div className="py-16 text-center">
           <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.5 }}>
             <ShoppingBag className="mx-auto mb-6 h-20 w-20 text-savora-brown-300" />
-            <h2 className="mb-2 text-2xl font-serif font-bold text-savora-brown-800">Your cart is empty</h2>
+            <h1 className="mb-2 text-2xl font-serif font-bold text-savora-brown-800">Your cart is empty</h1>
             <p className="mb-8 text-savora-brown-500">Looks like you haven&apos;t added any ingredients yet</p>
             <Link href="/shopping" className="btn-primary inline-flex items-center gap-2">
               <ShoppingBag className="h-4 w-4" />
