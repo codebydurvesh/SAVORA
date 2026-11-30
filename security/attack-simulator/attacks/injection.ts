@@ -82,8 +82,20 @@ export const inj09: AttackFn = (ctx, def) => runVariants(ctx, def, [{ label: 'UN
 
 export const inj10: AttackFn = (ctx, def) => runVariants(ctx, def, [{ label: 'stacked DROP', json: pw(`'; DROP TABLE users;--`, ctx) }]);
 
+/**
+ * INJ-11 targets the identity field (what a blind-SQLi attacker does). Password fields are deliberately inspected only by the
+ * high-confidence signatures (they are hashed, never interpreted: see PASSWORD_RULE_IDS), so a lone `sleep(` there is inert data.
+ */
 export const inj11: AttackFn = (ctx, def) =>
-  runVariants(ctx, def, [{ label: 'SLEEP(5)', json: pw(`' OR SLEEP(5)--`, ctx) }], { evaluate: { injectedDelayMs: 5000 } });
+  runVariants(
+    ctx,
+    def,
+    [
+      { label: 'email: SLEEP(5)', json: { email: `' OR SLEEP(5)--`, password: 'x' } },
+      { label: 'email: WAITFOR DELAY', json: { email: `a'; WAITFOR DELAY '0:0:5'--`, password: 'x' } },
+    ],
+    { evaluate: { injectedDelayMs: 5000 } }
+  );
 
 /** INJ-12: percent-encoded SQLi in a body field and in a query string (decoded before matching). */
 export const inj12: AttackFn = (ctx, def) =>

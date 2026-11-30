@@ -144,8 +144,20 @@ export async function disableClientValidation(page: Page, revealPassword: boolea
   })()`);
 }
 
+/**
+ * Shows or hides the password text. React resets a controlled input's `type` on every keystroke, so editing the DOM is not
+ * enough: the page's own "Show password" toggle is clicked when it exists (it is visible on camera, which is the point), and the
+ * DOM attribute is only the fallback.
+ */
 export async function setPasswordVisible(page: Page, selector: string, visible: boolean): Promise<void> {
-  await page.evaluate(`(() => { var i = document.querySelector(${JSON.stringify(selector)}); if (i) i.type = ${visible ? "'text'" : "'password'"}; })()`);
+  const current = (await page.evaluate(`(function () { var i = document.querySelector(${JSON.stringify(selector)}); return i ? i.type : ''; })()`).catch(() => '')) as string;
+  if (current === (visible ? 'text' : 'password')) return;
+  const toggle = page.locator(visible ? 'button[aria-label="Show password"]' : 'button[aria-label="Hide password"]');
+  if ((await toggle.count().catch(() => 0)) > 0) {
+    await toggle.first().click({ timeout: 3000 }).catch(() => undefined);
+    return;
+  }
+  await page.evaluate(`(function () { var i = document.querySelector(${JSON.stringify(selector)}); if (i) i.type = ${visible ? "'text'" : "'password'"}; })()`);
 }
 
 /** Types visibly, like a person: click, clear, then one key at a time. */

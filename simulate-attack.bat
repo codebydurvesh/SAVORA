@@ -6,12 +6,13 @@ rem    simulate-attack.bat            visual browser demo, then API attacks
 rem    simulate-attack.bat visual     browser demo only
 rem    simulate-attack.bat api        API attacks only (no browser needed)
 rem    simulate-attack.bat all        same as no argument
+rem    simulate-attack.bat api 3300   a bare number after the mode = port of the local app (default 3000)
 rem    simulate-attack.bat api --only=injection --verbose   (extra options are passed on)
 rem
 rem  Safe by design: only localhost / 127.0.0.1 / ::1 (or ATTACK_SIM_ALLOWED_HOSTS),
 rem  only throw-away *@savora.test accounts, hard request cap, everything cleaned up.
 rem
-rem  Environment switches: ATTACK_SIM_TARGET (default http://localhost:3000),
+rem  Environment switches: ATTACK_SIM_TARGET (full URL, default http://localhost:3000), SAVORA_PORT (port only),
 rem  SAVORA_SIM_NOPAUSE=1 (never wait for a key), SAVORA_SIM_DRYRUN=1 (print, do not run).
 rem  This file is pure ASCII with CRLF line endings on purpose.
 rem ===========================================================================
@@ -23,20 +24,35 @@ if "%ROOT:~-1%"=="\" set "ROOT=%ROOT:~0,-1%"
 cd /d "%ROOT%"
 if errorlevel 1 goto :bad_dir
 
-set "TARGET=%ATTACK_SIM_TARGET%"
-if "%TARGET%"=="" set "TARGET=http://localhost:3000"
 set "DRY=%SAVORA_SIM_DRYRUN%"
 
-rem --- mode argument (cmd splits arguments at = and , so the raw %* text is kept for the pass-through options) ---
+rem --- arguments: [visual|api|all] [port] [options] (cmd splits arguments at = and , so the raw %* text is kept for the options) ---
 set "MODE=all"
+set "PORT=%SAVORA_PORT%"
 set "EXTRA=%*"
-if /i "%~1"=="visual" set "MODE=visual"
-if /i "%~1"=="api" set "MODE=api"
-if /i "%~1"=="all" set "MODE=all"
-if /i "%~1"=="visual" call set "EXTRA=%%EXTRA:*%~1=%%"
-if /i "%~1"=="api" call set "EXTRA=%%EXTRA:*%~1=%%"
-if /i "%~1"=="all" call set "EXTRA=%%EXTRA:*%~1=%%"
+set "TOK=%~1"
+if /i "%TOK%"=="visual" goto :got_mode
+if /i "%TOK%"=="api" goto :got_mode
+if /i "%TOK%"=="all" goto :got_mode
+goto :check_port
+:got_mode
+set "MODE=%TOK%"
+call set "EXTRA=%%EXTRA:*%TOK%=%%"
+shift
+set "TOK=%~1"
+:check_port
+echo %TOK%| findstr /r "^[0-9][0-9]*$" >nul
+if errorlevel 1 goto :no_port
+set "PORT=%TOK%"
+call set "EXTRA=%%EXTRA:*%TOK%=%%"
+:no_port
 if not "%EXTRA%"=="" set "EXTRA= %EXTRA%"
+
+set "TARGET=%ATTACK_SIM_TARGET%"
+if "%TARGET%"=="" set "TARGET=http://localhost:3000"
+if defined PORT set "TARGET=http://localhost:%PORT%"
+set "DEVARGS="
+if defined PORT set "DEVARGS= -- -p %PORT%"
 
 echo.
 echo   ====================================================================
@@ -87,7 +103,7 @@ if not errorlevel 1 goto :server_up
 echo         The app is not running. Starting it in a new window titled "SAVORA dev server"...
 if defined DRY goto :server_up
 set "STARTED=1"
-start "SAVORA dev server" cmd /k "npm run dev"
+start "SAVORA dev server" cmd /k "npm run dev%DEVARGS%"
 echo         Waiting for the dev server to become healthy (the first compile can take a minute)...
 node "security\attack-simulator\healthcheck.cjs" "%TARGET%/api/health" --wait=240
 if errorlevel 1 goto :server_timeout
