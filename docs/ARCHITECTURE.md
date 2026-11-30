@@ -319,6 +319,14 @@ In Phase C, F4 owns `src/lib/food/nutrition.ts`, F6 owns `allergens.ts` + `diets
 but **must keep the exported signatures**. Everything else in `src/lib/food/` (catalog, parse, units, enrich, index) is read-only after FOUND.
 Feature-specific knowledge (substitution graph, hidden-allergen synonyms, storage tips, etc.) lives in `src/features/<slug>/data/`.
 
+### 7b. Stored tag semantics (defined by F6 — consumers rely on these)
+- `Recipe.allergens`: every allergen detected with confidence ≥ 0.4 (cross-contact "may contain" excluded). **Treat `profile.allergens` as hard filters** everywhere (F1, F2, F5, F7, F8).
+- `vegetarian` = lacto-vegetarian (no meat/fish/**egg**); `eggetarian` = vegetarian + eggs; `jain` = vegetarian without root vegetables/onion/garlic.
+- `Recipe.dietTags` is closed upward: a `vegan` recipe also carries `vegetarian`, `eggetarian`, `pescatarian`, `dairy_free`.
+- `keto`/`low_carb`/`high_protein` are classified from energy ratios (work without servings). `classifyDiets(ings, opts?: { servings?: number })` accepts an optional 2nd arg.
+- `nutrition.coverage` is a 0–1 fraction (not a percentage).
+- Writes to `User.profile` always use dotted-path `$set` (e.g. `{ 'profile.dailyCalorieTarget': 2100 }`), never overwrite the whole `profile` object (F4 and F6 both write it).
+
 ## 8. AI usage rules (all features)
 - Always go through `@/lib/ai`. Never call Groq directly. Never send secrets/PII (email etc.) to the model — use name only if needed.
 - Every AI endpoint has a deterministic fallback using `@/lib/food` + DB data, and the response says which path was used
