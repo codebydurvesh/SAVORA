@@ -23,7 +23,7 @@
  *  5. TOKEN OVERLAP  order-insensitive Dice coefficient between the query tokens and each catalogue key
  *                 ("oil olive", "powder chili"); needs >= 2 shared words and a score >= 0.67.
  *  6. SPELL-CORRECT  every query word that is not in the catalogue vocabulary is replaced by its nearest
- *                 vocabulary word (Levenshtein distance <= 1 for 5-letter words, <= 2 for longer ones, same first
+ *                 vocabulary word (Levenshtein distance <= 1 for 5-6 letter words, <= 2 for longer ones, same first
  *                 letter) - "tomatoe", "brocoli", "panner", "cinamon" - and stages 1-5 are retried.
  *
  * Results (including misses) are memoised. Unknown foods return `null`; callers must treat that as "not in
@@ -267,9 +267,13 @@ function lookupOverlap(toks: string[]): FoodItem | null {
   return best ? best.item : null;
 }
 
+/**
+ * Edit-distance budget per word length. Two edits are only trusted from 7 letters up: on a 6-letter word they turn
+ * unrelated names into catalogue words ("bhujia" -> "bhutta" -> sweet corn), which is worse than an honest miss.
+ */
 function maxTypos(len: number): number {
   if (len < 5) return 0;
-  return len === 5 ? 1 : 2;
+  return len <= 6 ? 1 : 2;
 }
 
 /** Stage 6: replace unknown words by the nearest catalogue word. Returns null when nothing changed. */

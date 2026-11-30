@@ -57,12 +57,15 @@ export async function loadCandidateRecipes(items: LeanItem[]): Promise<LeanRecip
 }
 
 export async function loadProfile(userId: string): Promise<MatchProfile | null> {
-  const u = await User.findById(userId).select('profile').lean<{ profile?: { allergens?: string[]; dietType?: string; dislikedIngredients?: string[] } }>();
+  const u = await User.findById(userId)
+    .select('profile')
+    .lean<{ profile?: { allergens?: string[]; dietType?: string; dislikedIngredients?: string[]; intolerances?: string[] } }>();
   if (!u?.profile) return null;
   return {
     allergens: u.profile.allergens ?? [],
     dietType: u.profile.dietType ?? 'none',
     dislikedIngredients: u.profile.dislikedIngredients ?? [],
+    intolerances: u.profile.intolerances ?? [],
   };
 }
 

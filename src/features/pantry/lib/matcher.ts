@@ -49,6 +49,8 @@ export interface MatchProfile {
   allergens: string[];
   dietType: string;
   dislikedIngredients: string[];
+  /** Soft constraints (lactose, gluten ...): never filter a recipe, only passed to the AI Chef as "avoid if possible". */
+  intolerances?: string[];
 }
 
 export interface MatchOptions {

@@ -71,7 +71,8 @@ describe('findFood - exact, aliases, plurals', () => {
     ['moong dal', 'moong_dal'],
     ['rajma', 'kidney_beans'],
     ['chole', 'chickpeas'],
-    ['kasuri methi', 'fenugreek_leaves'],
+    ['kasuri methi', 'kasuri_methi'],
+    ['fresh methi', 'fenugreek_leaves'],
     ['sendha namak', 'salt'],
   ])('%s -> %s', (name, expected) => {
     expect(id(name)).toBe(expected);

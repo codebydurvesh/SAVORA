@@ -7,7 +7,7 @@
  * (`needsAi`) and feed the answer back through `rowFromAi`, which runs the same resolver - the deterministic code
  * always has the last word. O(L) in the text length.
  */
-import { findFood, parseIngredientLine, type FoodItem } from '@/lib/food';
+import { findFood, normalizeUnit, parseIngredientLine, type FoodItem } from '@/lib/food';
 import { DAY_MS, MAX_BATCH, type Loc } from '../data/constants';
 import { addDays, dayIndex, dayIndexToDate, endOfDayIST } from './freshness';
 import { canonicalise } from './quantity';
@@ -171,11 +171,33 @@ function buildRow(a: RowArgs): ParsedRow {
   };
 }
 
+const LEADING_QTY_RE = new RegExp(`^\\s*[-~]?\\s*${CUE}`, 'i');
+const NUM = '\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:\\.\\d+)?';
+/** "<name> [-:@] <qty><unit>": masoor dal 2 kg, Amul milk 500ml, rice - 5kg, tomato 1/2 kg. */
+const TRAILING_UNIT_RE = new RegExp(`^(.*[a-z)])\\s*[:@=-]?\\s*(${NUM})\\s*([a-z]+)\\.?\\s*$`, 'i');
+/** "<name> x 6": eggs x6, bananas x 12 (needs whitespace before the x so "Max 6" is left alone). */
+const TRAILING_COUNT_RE = /^(.*[a-z)])\s+[x×]\s*(\d{1,3})\s*$/i;
+
+/**
+ * People type quantities AFTER the name ("masoor dal 2 kg"). The ingredient parser only reads a LEADING quantity, so
+ * move a trailing "<number><unit>" to the front. Text that already starts with a quantity is returned untouched and the
+ * unit must be a real one (normalizeUnit), so names that merely end in a number ("Omega 3 capsules") stay as they are.
+ */
+export function moveTrailingQuantity(text: string): string {
+  const s = text.replace(/[–—−]/g, '-').trim();
+  if (LEADING_QTY_RE.test(s)) return text;
+  const u = s.match(TRAILING_UNIT_RE);
+  if (u && normalizeUnit(u[3])) return `${u[2]} ${u[3]} ${u[1].replace(/[\s:@=-]+$/, '')}`;
+  const c = s.match(TRAILING_COUNT_RE);
+  if (c) return `${c[2]} ${c[1]}`;
+  return text;
+}
+
 /** Parse one chunk; null when it contains no recognisable item name. */
 export function parseChunk(chunk: string, now: Date, idx: number): ParsedRow | null {
   const meta = extractMeta(chunk, now);
   if (!/[a-z]{2}/i.test(meta.clean)) return null;
-  const p = parseIngredientLine(meta.clean);
+  const p = parseIngredientLine(moveTrailingQuantity(meta.clean));
   const name = p.name && /[a-z]{2}/i.test(p.name) ? p.name : meta.clean.replace(/[^a-z\s-]/gi, ' ');
   if (!/[a-z]{2}/i.test(name)) return null;
   const vague = /\b(few|couple|some)\b/i.test(meta.clean);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findFood } from '@/lib/food';
 import { PANTRY_UNITS } from '@/features/pantry/data/constants';
 import { canonicalise, co2Of, computeImpact, formatQty, gramsOf, valueOf } from '@/features/pantry/lib/quantity';
-import { extractMeta, parseChunk, parseQuickAdd, rowFromAi, splitItems } from '@/features/pantry/lib/quickAdd';
+import { extractMeta, moveTrailingQuantity, parseChunk, parseQuickAdd, rowFromAi, splitItems } from '@/features/pantry/lib/quickAdd';
 import { daysLeftOf } from '@/features/pantry/lib/freshness';
 
 const NOW = new Date('2026-03-10T06:30:00Z'); // Tuesday 12:00 IST
@@ -173,6 +173,40 @@ describe('parseQuickAdd', () => {
     expect(row.cooked).toBe(true);
     expect(row.location).toBe('fridge');
     expect(daysLeftOf(new Date(row.expiresAt), NOW)).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('parseQuickAdd: trailing quantities (QA: "masoor dal 2 kg" became 1 pack)', () => {
+  it('reads "<name> <qty> <unit>" the same as "<qty> <unit> <name>"', () => {
+    const [dal] = parseQuickAdd('masoor dal 2 kg', NOW).rows;
+    expect(dal).toMatchObject({ foodId: 'lentils', quantity: 2000, unit: 'g', confidence: 'high' });
+    const [milk] = parseQuickAdd('Amul milk 500ml', NOW).rows;
+    expect(milk).toMatchObject({ foodId: 'milk', quantity: 500, unit: 'ml' });
+    const [rice] = parseQuickAdd('rice - 5kg', NOW).rows;
+    expect(rice).toMatchObject({ foodId: 'rice', quantity: 5000, unit: 'g', name: 'Rice' });
+  });
+
+  it('handles fractions, decimals, count words, packs and a separator, in a multi-item list', () => {
+    const { rows, unparsed } = parseQuickAdd('tomato 1/2 kg, paneer 200g, atta: 1.5 kg, salt 1 pack, eggs x 6, oil 1 l', NOW);
+    expect(unparsed).toEqual([]);
+    expect(rows.map((r) => [r.foodId, r.quantity, r.unit])).toEqual([
+      ['tomato', 500, 'g'],
+      ['paneer', 200, 'g'],
+      ['atta', 1500, 'g'],
+      ['salt', 1, 'pack'],
+      ['egg', 6, 'piece'],
+      ['vegetable_oil', 1000, 'ml'],
+    ]);
+  });
+
+  it('keeps the original text and does not touch leading-quantity or number-in-name lines', () => {
+    expect(parseQuickAdd('masoor dal 2 kg', NOW).rows[0].raw).toBe('masoor dal 2 kg');
+    expect(moveTrailingQuantity('2 kg rice')).toBe('2 kg rice');
+    expect(moveTrailingQuantity('a bunch of spinach')).toBe('a bunch of spinach');
+    expect(moveTrailingQuantity('Max 6')).toBe('Max 6'); // "x 6" needs whitespace before the x
+    expect(moveTrailingQuantity('Omega 3 capsules')).toBe('Omega 3 capsules');
+    expect(moveTrailingQuantity('masoor dal 2 kg')).toBe('2 kg masoor dal');
+    expect(parseQuickAdd('2 kg rice, 6 eggs, a bunch of spinach, 500ml milk', NOW).rows.map((r) => r.quantity)).toEqual([2000, 6, 1, 500]);
   });
 });
 

@@ -505,6 +505,28 @@ describe('Leftover Chef', () => {
     expect(call.prompt).not.toContain('@'); // no email / PII
   });
 
+  it('passes profile intolerances to the model as a SOFT avoid list (QA: the Chef ignored them) and never rejects a recipe for them', async () => {
+    const auth = await createTestUser({ profile: { intolerances: ['Lactose', ' lactose ', 'gluten'], allergens: ['peanuts'] } });
+    await add(auth, [{ name: 'Spinach', quantity: 200, unit: 'g', expiresAt: addDays(new Date(), 1).toISOString() }]);
+    aiJSON.mockResolvedValueOnce(aiRecipe(['Spinach', 'Milk']));
+    const r = await chef(auth);
+    expect(r.json.data.meta.engine).toBe('ai'); // soft: a recipe that still has milk is not dropped
+    const call = aiJSON.mock.calls[0][0];
+    const data = JSON.parse(call.prompt);
+    expect(data.soft_avoid).toEqual(['lactose', 'gluten']);
+    expect(data.avoid).toEqual(['peanuts']);
+    expect(data.avoid).not.toContain('lactose');
+    expect(call.system).toMatch(/soft_avoid/);
+  });
+
+  it('omits soft_avoid when the profile has no intolerances', async () => {
+    const auth = await createTestUser();
+    await add(auth, [{ name: 'Spinach', quantity: 200, unit: 'g', expiresAt: addDays(new Date(), 1).toISOString() }]);
+    aiJSON.mockResolvedValueOnce(aiRecipe(['Spinach']));
+    await chef(auth);
+    expect(JSON.parse(aiJSON.mock.calls[0][0].prompt)).not.toHaveProperty('soft_avoid');
+  });
+
   it('never trusts the model: an invented fromPantry flag is cleared', async () => {
     const auth = await createTestUser();
     await add(auth, [{ name: 'Spinach', quantity: 200, unit: 'g', expiresAt: addDays(new Date(), 1).toISOString() }]);

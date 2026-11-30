@@ -160,6 +160,8 @@ export async function leftoverChef(opts: ChefOptions): Promise<ChefResult> {
   }
 
   const avoid = [...(profile?.allergens ?? []), ...(profile?.dislikedIngredients ?? [])];
+  // Intolerances are free text from the profile: lower-cased, de-duplicated and capped before they reach the prompt.
+  const softAvoid = [...new Set((profile?.intolerances ?? []).map((t) => String(t).toLowerCase().replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)).filter(Boolean))].slice(0, 10);
   const useFirst = chosen.map((c) => ({ name: c.doc.name, qty: formatQty(c.doc.quantity, c.doc.unit), daysLeft: c.daysLeft }));
   const rest = live
     .filter((l) => !chosenIds.has(String(l.doc._id)))
@@ -174,6 +176,7 @@ export async function leftoverChef(opts: ChefOptions): Promise<ChefResult> {
         useFirst,
         alsoAvailable: rest,
         avoid,
+        softAvoid,
         diet: profile?.dietType && profile.dietType !== 'none' ? profile.dietType : 'none',
         servings: opts.servings,
         maxMinutes: opts.maxMinutes,
