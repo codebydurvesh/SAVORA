@@ -467,7 +467,7 @@ export function evaluateHeaders(headers: Record<string, string>, opts: { https: 
   if (opts.https) {
     checks.push({ name: 'Strict-Transport-Security', ok: /max-age=\d{7,}/.test(headers['strict-transport-security'] ?? ''), detail: headers['strict-transport-security'] ?? 'missing' });
   } else {
-    checks.push({ name: 'Strict-Transport-Security', ok: false, relaxed: true, detail: 'not sent over plain http (correct; HSTS only applies to https)' });
+    checks.push(hstsOverHttp(headers));
   }
   checks.push({ name: 'No X-Powered-By', ok: !headers['x-powered-by'], detail: headers['x-powered-by'] ?? 'absent' });
 
@@ -481,13 +481,20 @@ export function evaluateHeaders(headers: Record<string, string>, opts: { https: 
   return { checks, verdict: 'BLOCKED', actual, notes: ['Every expected security header is present.'] };
 }
 
+/** Over plain http HSTS is optional (browsers ignore it): a valid header is a pass, a missing one a documented dev relaxation. */
+function hstsOverHttp(headers: Record<string, string>): HeaderCheck {
+  const value = headers['strict-transport-security'];
+  if (value && /max-age=\d{7,}/.test(value)) return { name: 'Strict-Transport-Security', ok: true, detail: value };
+  return { name: 'Strict-Transport-Security', ok: false, relaxed: true, detail: 'not sent over plain http (acceptable on localhost; HSTS only applies to https)' };
+}
+
 function evaluateApiHeaders(headers: Record<string, string>, https: boolean): { checks: HeaderCheck[] } & Evaluation {
   const checks: HeaderCheck[] = [
     { name: 'X-Content-Type-Options: nosniff', ok: (headers['x-content-type-options'] ?? '').toLowerCase() === 'nosniff', detail: headers['x-content-type-options'] ?? 'missing' },
     { name: 'No X-Powered-By', ok: !headers['x-powered-by'], detail: headers['x-powered-by'] ?? 'absent' },
   ];
   if (https) checks.push({ name: 'Strict-Transport-Security', ok: /max-age=\d{7,}/.test(headers['strict-transport-security'] ?? ''), detail: headers['strict-transport-security'] ?? 'missing' });
-  else checks.push({ name: 'Strict-Transport-Security', ok: false, relaxed: true, detail: 'not sent over plain http (correct; HSTS only applies to https)' });
+  else checks.push(hstsOverHttp(headers));
   const failed = checks.filter((c) => !c.ok && !c.relaxed);
   const relaxed = checks.filter((c) => !c.ok && c.relaxed);
   const actual = `${checks.filter((c) => c.ok).length}/${checks.length} API checks passed`;

@@ -12,11 +12,15 @@ were not affected, and writes a self-contained HTML pentest report.
 | Everything (browser demo, then API attacks) | double-click **`simulate-attack.bat`** or `npm run attack:sim` |
 | Browser demo only (a visible Chrome/Edge/Chromium window) | `simulate-attack.bat visual` or `npm run attack:sim:visual` |
 | API attacks only (no browser needed) | `simulate-attack.bat api` or `npm run attack:sim:api` |
+| Another port (default 3000) | `simulate-attack.bat all 3300` (a bare number after the mode) or `set SAVORA_PORT=3300` / `set ATTACK_SIM_TARGET=http://localhost:3300` |
 | Pass options on | `simulate-attack.bat api --only=injection --verbose` / `npm run attack:sim -- --only=injection -v` |
 
 `simulate-attack.bat` checks Node and `node_modules` (runs `npm install` if missing), installs the Playwright Chromium,
 starts `npm run dev` in a window titled **SAVORA dev server** if `http://localhost:3000/api/health` is down and waits until
 it is healthy, runs the simulator and prints where the report is. It shows the consent countdown (it never passes `--yes`).
+
+For the cleanest demo run the **production build** (CSP, HSTS and Secure cookies behave exactly as deployed; a dev server reports a few MITIGATED notes for its documented relaxations):
+`npm run build`, `npx next start -p 3000`, then `simulate-attack.bat`.
 
 Options (`--help` lists them all): `--mode=api|visual|all`, `--target=<url>`, `--yes` (skip the 5 s countdown, loopback only),
 `--only=<suite|id,...>` (e.g. `injection`, `xss`, `auth`, `session`, `access`, `config`, `abuse`, `llm`, `collateral`, `INJ-01`),
@@ -45,7 +49,7 @@ seeded admin (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` in `.env.local`, read-o
 
 | Suite | Attacks | Proves |
 |---|---|---|
-| injection | NoSQL operators (`{"$ne":null}` login bypass), `$gt`/`$regex`/`$where`, SQLi (tautology, UNION, stacked, time based, encoded), command injection, Log4Shell, ReDoS | hostile input never reaches the database; no session; fast 403/400 with an event reference |
+| injection | (the SQL time-based probes go to the identity field: password fields are deliberately inspected only by high-confidence signatures because they are hashed, never interpreted) NoSQL operators (`{"$ne":null}` login bypass), `$gt`/`$regex`/`$where`, SQLi (tautology, UNION, stacked, time based, encoded), command injection, Log4Shell, ReDoS | hostile input never reaches the database; no session; fast 403/400 with an event reference |
 | xss | reflected, stored (signup name, comment), obfuscated variants, escaping proof, second-order in the admin feed | payloads are blocked or rendered as inert text; no JavaScript dialog ever fires |
 | auth | brute force, credential stuffing, enumeration by message and timing, weak passwords, honeypot, spoofed `X-Forwarded-For` | lockout and throttling work, accounts cannot be guessed or enumerated |
 | session | `alg:none`, guessed HS256 secrets, expired/tampered/confused tokens, refresh replay, logout-everywhere | forged or stale tokens never authenticate |

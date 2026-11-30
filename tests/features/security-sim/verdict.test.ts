@@ -281,6 +281,10 @@ describe('headers, framing, cookies', () => {
   it('a full header set over https -> BLOCKED', () => {
     expect(evaluateHeaders(good, { https: true }).verdict).toBe('BLOCKED');
   });
+  it('a production build served over plain http://localhost still sends HSTS: that is a pass, not a relaxation', () => {
+    expect(evaluateHeaders(good, { https: false }).verdict).toBe('BLOCKED');
+    expect(evaluateHeaders({ 'x-content-type-options': 'nosniff', 'strict-transport-security': 'max-age=63072000' }, { https: false, api: true }).verdict).toBe('BLOCKED');
+  });
   it('plain http without HSTS and a dev unsafe-eval are dev relaxations -> MITIGATED', () => {
     const { 'strict-transport-security': _hsts, ...noHsts } = good;
     void _hsts;

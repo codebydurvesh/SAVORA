@@ -78,7 +78,7 @@ async function readUiMessage(page: Page, waitMs = 4000): Promise<string | undefi
     for (const sel of CONTRACT.selectors.authError) {
       const texts = await page.locator(sel).allInnerTexts().catch(() => [] as string[]);
       const t = texts.map((s) => s.trim()).find((s) => s.length > 0);
-      if (t) return t.slice(0, 220);
+      if (t) return t.replace(/\s+/g, ' ').slice(0, 220);
     }
     await page.waitForTimeout(200);
   }

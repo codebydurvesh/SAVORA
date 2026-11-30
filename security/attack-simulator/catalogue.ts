@@ -83,7 +83,7 @@ export const CATALOGUE: readonly AttackDef[] = [
   def('AT-INJ-08', 'injection', 'SQL injection comment truncation in the password', 'A03', 'high', 'WAF', `${LOGIN} password field`, '403 + EVT ref', `admin'--`, { visualScene: 'V3' }),
   def('AT-INJ-09', 'injection', 'SQL UNION SELECT', 'A03', 'high', 'WAF', `${LOGIN} password field`, '403', `' UNION SELECT username,password FROM users--`),
   def('AT-INJ-10', 'injection', 'SQL stacked statement', 'A03', 'high', 'WAF', `${LOGIN} password field`, '403', `'; DROP TABLE users;--`),
-  def('AT-INJ-11', 'injection', 'SQL time based blind injection', 'A03', 'high', 'WAF', `${LOGIN} password field; latency must not grow`, '403, answered without delay', `' OR SLEEP(5)--`),
+  def('AT-INJ-11', 'injection', 'SQL time based blind injection', 'A03', 'high', 'WAF', `${LOGIN} email field (identity); latency must not grow`, '403/400, answered without delay', `' OR SLEEP(5)--`),
   def('AT-INJ-12', 'injection', 'URL-encoded SQL injection', 'A03', 'high', 'Edge WAF (decode first)', 'percent-encoded tautology in body and query', '403 (decoded before matching)', '%27%20OR%201%3D1--'),
   def('AT-INJ-13', 'injection', 'Comment and case obfuscated SQL injection', 'A03', 'medium', 'WAF (normalise first)', `${LOGIN} password field`, '403', `' UN/**/iOn SeLeCt 1,2,3--`),
   def('AT-INJ-14', 'injection', 'OS command injection', 'A03', 'high', 'WAF + name allow-list', 'POST /api/auth/register name field', '403/400, no account', '; cat /etc/passwd   $(whoami)   | nc 127.0.0.1 9'),
