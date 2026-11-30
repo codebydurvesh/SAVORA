@@ -275,7 +275,8 @@ page in a visible browser. It proves that other users were not affected, deletes
    `CLOUDINARY_API_SECRET`, `GROQ_API_KEY`, `GROQ_MODEL_SMART`, `GROQ_MODEL_FAST`, `GROQ_MODEL_FALLBACK`,
    `GROQ_REASONING_EFFORT`, `NEXT_PUBLIC_APP_URL`, `ALLOWED_ORIGINS`. Leave `TRUSTED_PROXY_HOPS` blank (it becomes 1 on
    Vercel) and keep `CSP_MODE=enforce`. Do **not** set `ALLOW_SEED_ROUTE` yet. The `SEED_*` variables are needed only on
-   the machine or deployment that runs the seed.
+   the machine or deployment that runs the seed. Also add **`MONGOMS_DISABLE_POSTINSTALL=1`**: the test-only
+   `mongodb-memory-server` dev dependency otherwise downloads a ~100 MB MongoDB binary on every Vercel install.
 3. **Allow Vercel to reach Atlas.** In MongoDB Atlas, Network Access, add `0.0.0.0/0`. Serverless functions have no fixed
    IP address, so an IP allow-list cannot be used. Compensate with a strong database password and a database user limited
    to `readWrite` on the `savora` database.
