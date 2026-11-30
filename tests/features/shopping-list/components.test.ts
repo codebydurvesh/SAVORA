@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,9 +8,6 @@ import PrintableList from '@/features/shopping-list/components/PrintableList';
 import SummaryPanel from '@/features/shopping-list/components/SummaryPanel';
 import { groupByAisle } from '@/features/shopping-list/lib/aisles';
 import type { ShoppingItemDTO, ShoppingListDTO } from '@/features/shopping-list/types';
-
-// tsconfig has `jsx: preserve`, so under vitest the component files use the classic JSX runtime and need React in scope
-(globalThis as { React?: unknown }).React = React;
 
 const noop = vi.fn();
 const item = (over: Partial<ShoppingItemDTO>): ShoppingItemDTO => ({

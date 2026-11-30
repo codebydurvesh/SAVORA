@@ -62,6 +62,9 @@ describe('core seed module', () => {
     expect(demo?.profile.dailyCalorieTarget).toBe(1900);
     expect(demo?.profile.macroTargets?.proteinG).toBe(95);
     expect(demo?.favorites.length).toBeGreaterThan(0);
+    // favourites must pass the demo profile (vegetarian, no peanuts, no mushroom): no chicken / egg picks
+    const favTitles = (await Recipe.find({ _id: { $in: demo!.favorites } }).select('title').lean()).map((r) => r.title).sort();
+    expect(favTitles).toEqual(['Caprese Sandwich', 'Greek Salad', 'Vegetable Stir Fry', 'Veggie Buddha Bowl']);
 
     const system = await User.findOne({ email: SYSTEM_USER_EMAIL }).select('+password');
     expect(system).toBeTruthy();
@@ -98,8 +101,15 @@ describe('core seed module', () => {
     await pancakes!.save();
     await Ingredient.updateOne({ name: 'Tomatoes' }, { pricePerUnit: 9999 });
     await User.updateOne({ _id: admin!._id }, { password: 'x' }); // bypasses hashing hook on purpose
+    // an older seed run left the demo user with non-vegetarian favourites
+    const chicken = await Recipe.findOne({ title: 'Grilled Chicken Caesar Salad' });
+    await User.updateOne({ email: 'demo@test.savora' }, { favorites: [chicken!._id, pancakes!._id] });
 
     await runSeedModules([coreSeedModule], { force: true });
+
+    const demoAfter = await User.findOne({ email: 'demo@test.savora' });
+    const favTitles = (await Recipe.find({ _id: { $in: demoAfter!.favorites } }).select('title').lean()).map((r) => r.title).sort();
+    expect(favTitles).toEqual(['Caprese Sandwich', 'Greek Salad', 'Vegetable Stir Fry', 'Veggie Buddha Bowl']);
 
     const after = await Recipe.findOne({ title: 'Classic Pancakes' });
     expect(String(after!._id)).toBe(String(pancakes!._id));

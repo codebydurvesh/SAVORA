@@ -21,7 +21,7 @@ describe('extractJson', () => {
     expect(extractJson(JSON.stringify(obj))).toEqual(obj);
     expect(extractJson('[1,2,3]')).toEqual([1, 2, 3]);
     expect(extractJson('  \n {"a":1} \n ')).toEqual({ a: 1 });
-    expect(extractJson('﻿{"a":1}')).toEqual({ a: 1 });
+    expect(extractJson('\uFEFF{"a":1}')).toEqual({ a: 1 });
   });
 
   it('handles code fences (with and without language, multiple fences)', () => {

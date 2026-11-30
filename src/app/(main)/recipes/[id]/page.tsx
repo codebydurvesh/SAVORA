@@ -5,7 +5,7 @@ import { ArrowLeft, BookmarkPlus, Check, ChefHat, Clock, Heart, Share2, Sparkles
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AiBadge, SmartImage, Spinner } from '@/components/ui';
+import { AiBadge, LazyMount, SmartImage, Spinner } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiClientError, apiFetch } from '@/lib/client/api';
 import { commenterName, hasLiked, totalMinutes, authorName } from '@/lib/recipe-utils';
@@ -285,29 +285,32 @@ export default function RecipeDetailPage() {
           </div>
         </div>
 
-        {/* Smart tools - each feature renders its own card (nothing is shown until at least one is enabled) */}
-        <section
-          aria-labelledby="smart-tools-heading"
-          className="mb-12 border-t border-savora-beige-200 pt-8 [&:has(.smart-tools-grid:empty)]:hidden"
-        >
-          <h2
-            id="smart-tools-heading"
-            className="mb-6 flex items-center gap-2 text-xl font-serif font-semibold text-savora-brown-800"
+        {/* Smart tools - each feature renders its own card (nothing is shown until at least one is enabled).
+            Lazy-mounted: the slots fetch on mount, so they only start when the section is about to scroll into view. */}
+        <LazyMount placeholderHeight={160}>
+          <section
+            aria-labelledby="smart-tools-heading"
+            className="mb-12 border-t border-savora-beige-200 pt-8 [&:has(.smart-tools-grid:empty)]:hidden"
           >
-            <Sparkles className="h-5 w-5 text-savora-green-600" aria-hidden />
-            Smart tools
-          </h2>
-          <div className="smart-tools-grid space-y-6">
-            <DietarySlot recipe={recipe} />
-            <NutritionSlot recipe={recipe} />
-            <SubstitutionsSlot recipe={recipe} />
-            <CookingAssistantSlot recipe={recipe} />
-            <MealPlannerSlot recipe={recipe} />
-            <ShoppingListSlot recipe={recipe} />
-            <PantrySlot recipe={recipe} />
-            <RecommendationsSlot recipe={recipe} />
-          </div>
-        </section>
+            <h2
+              id="smart-tools-heading"
+              className="mb-6 flex items-center gap-2 text-xl font-serif font-semibold text-savora-brown-800"
+            >
+              <Sparkles className="h-5 w-5 text-savora-green-600" aria-hidden />
+              Smart tools
+            </h2>
+            <div className="smart-tools-grid space-y-6">
+              <DietarySlot recipe={recipe} />
+              <NutritionSlot recipe={recipe} />
+              <SubstitutionsSlot recipe={recipe} />
+              <CookingAssistantSlot recipe={recipe} />
+              <MealPlannerSlot recipe={recipe} />
+              <ShoppingListSlot recipe={recipe} />
+              <PantrySlot recipe={recipe} />
+              <RecommendationsSlot recipe={recipe} />
+            </div>
+          </section>
+        </LazyMount>
 
         {/* Comments */}
         <div className="border-t border-savora-beige-200 pt-8">

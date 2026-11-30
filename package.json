@@ -14,7 +14,8 @@
     "seed": "tsx scripts/seed.ts",
     "attack:sim": "tsx security/attack-simulator/index.ts",
     "attack:sim:api": "tsx security/attack-simulator/index.ts --mode=api",
-    "attack:sim:visual": "tsx security/attack-simulator/index.ts --mode=visual"
+    "attack:sim:visual": "tsx security/attack-simulator/index.ts --mode=visual",
+    "pw:install": "playwright install chromium"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

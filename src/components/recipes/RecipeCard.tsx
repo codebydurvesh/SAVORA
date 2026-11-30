@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Check, Heart, MessageCircle, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { AiBadge, SmartImage } from '@/components/ui';
+import { AiBadge, Badge, SmartImage } from '@/components/ui';
 import DietaryCardBadges from '@/features/dietary/components/RecipeCardBadges';
 import NutritionCardBadges from '@/features/nutrition/components/RecipeCardBadges';
 import { authorName, totalMinutes } from '@/lib/recipe-utils';
@@ -71,6 +71,7 @@ export default function RecipeCard({ recipe, liked, isAuthenticated, onLike, onR
                 </span>
               )}
               {recipe.source === 'ai' && <AiBadge />}
+              {recipe.variantOf && <Badge variant="violet">Variant</Badge>}
               <span className="text-xs text-savora-brown-400">{totalMinutes(recipe)} min</span>
             </div>
 

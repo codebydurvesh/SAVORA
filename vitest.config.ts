@@ -6,6 +6,9 @@ export default defineConfig(async () => {
   const { default: tsconfigPaths } = await import('vite-tsconfig-paths');
   return {
     plugins: [tsconfigPaths()],
+    // tsconfig has `jsx: "preserve"` (Next compiles JSX itself), so tell esbuild to use the automatic runtime:
+    // components rendered in tests no longer need a global `React`.
+    esbuild: { jsx: 'automatic' as const },
     test: {
       environment: 'node',
       include: ['tests/**/*.test.{ts,tsx}'],

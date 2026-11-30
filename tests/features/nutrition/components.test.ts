@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -10,9 +9,6 @@ import NutritionFactsLabel from '@/features/nutrition/components/NutritionFactsL
 import ProgressRings, { MiniBar } from '@/features/nutrition/components/ProgressRings';
 import { analyzeText } from '@/features/nutrition/lib/analyzer';
 import type { CoachResponse } from '@/features/nutrition/types';
-
-// tsconfig uses `jsx: preserve`; esbuild then falls back to the classic runtime, which needs a global React.
-(globalThis as { React?: unknown }).React = React;
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 const a = analyzeText('100 g paneer\n50 g basmati rice\n2 cups zzzfruit leaves', 2);

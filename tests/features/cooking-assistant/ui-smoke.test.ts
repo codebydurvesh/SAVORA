@@ -2,12 +2,9 @@
  * Server-render smoke tests: render the main screens to static markup (no browser, no jsdom) so hook-order bugs, undefined access and
  * broken props in the initial render surface in CI. Effects do not run in SSR, so interactive behaviour is covered by the pure-logic tests.
  */
-import * as React from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-
-(globalThis as { React?: unknown }).React = React;
 
 const nav = vi.hoisted(() => ({ path: '/recipes' }));
 vi.mock('next/navigation', () => ({

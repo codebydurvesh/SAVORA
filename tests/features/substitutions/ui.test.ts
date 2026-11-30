@@ -2,7 +2,7 @@
  * Render smoke tests for the presentational components (server-side render, no browser): they must render real engine
  * output without throwing and expose the accessible labels the UI promises.
  */
-import React, { createElement as h } from 'react';
+import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import DeltaCards from '@/features/substitutions/components/DeltaCards';
@@ -15,9 +15,6 @@ import { EngineBadge } from '@/features/substitutions/components/ui';
 import { runSubstitution } from '@/features/substitutions/lib/engine';
 import { NO_CONSTRAINTS } from '@/features/substitutions/lib/safety';
 import { planTransform } from '@/features/substitutions/lib/transform';
-
-// the project's tsconfig uses `jsx: preserve`, so esbuild compiles component files with the classic runtime in vitest
-(globalThis as { React?: unknown }).React = React;
 
 const result = runSubstitution({
   text: 'butter',

@@ -1,17 +1,15 @@
-import React, { createElement } from 'react';
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EventDTO } from '@/lib/security/stats';
 
-// The shared vitest config compiles JSX with the classic runtime (tsconfig has "jsx": "preserve"), which needs a global
-// React. The components are therefore imported AFTER it is set.
+// The components are loaded lazily so a broken import fails inside a test rather than at collection time.
 let EventDetails: typeof import('@/features/security/components/LiveFeed').EventDetails;
 let ShieldNotice: typeof import('@/features/security/components/ShieldNotice').default;
 let PasswordStrength: typeof import('@/features/security/components/PasswordStrength').default;
 let Honeypot: typeof import('@/features/security/components/Honeypot').default;
 
 beforeAll(async () => {
-  (globalThis as unknown as { React: typeof React }).React = React;
   EventDetails = (await import('@/features/security/components/LiveFeed')).EventDetails;
   ShieldNotice = (await import('@/features/security/components/ShieldNotice')).default;
   PasswordStrength = (await import('@/features/security/components/PasswordStrength')).default;

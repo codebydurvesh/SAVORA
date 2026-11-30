@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -15,9 +14,6 @@ import TrendChart from '@/features/nutrition/components/TrendChart';
 import { analyzeText } from '@/features/nutrition/lib/analyzer';
 import { buildSeries, fillDays } from '@/features/nutrition/lib/log-stats';
 import type { RecipeDTO } from '@/types/recipe';
-
-// tsconfig uses `jsx: preserve`; esbuild then falls back to the classic runtime, which needs a global React.
-(globalThis as { React?: unknown }).React = React;
 
 /** Server-renders inside the real providers (effects do not run: this checks first-paint states and render-time crashes). */
 const page = (el: ReactElement) =>

@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,9 +17,6 @@ import { defaultForm, formFromPlan, toGenerateInput } from '@/features/meal-plan
 import { budgetTone, inr } from '@/features/meal-planner/lib/format';
 import type { PlanView } from '@/features/meal-planner/types';
 import { DEFAULT_TEST_PROFILE } from '../../helpers';
-
-// vitest's esbuild uses the classic JSX transform (tsconfig jsx = preserve), so components expect a global React.
-(globalThis as unknown as { React: typeof React }).React = React;
 
 const Z = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0, saturatedFat: 0, cholesterol: 0 };
 

@@ -76,7 +76,7 @@ function balancedEnd(text: string, start: number): number {
 /** Extract the first parseable JSON object/array from `text`. Throws if there is none. */
 export function extractJson(text: string): unknown {
   const cleaned = stripThink(String(text ?? ''))
-    .replace(/^﻿/, '')
+    .replace(/^\uFEFF/, '')
     .trim();
   if (!cleaned) throw new Error('Empty response');
 

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import RecipeCard from '@/components/recipes/RecipeCard';
 import { EmptyState, Spinner } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
+import HideUnsafeToggle from '@/features/dietary/components/HideUnsafeToggle';
 import { RECIPE_CATEGORIES, RECIPE_DIET_TYPES } from '@/lib/constants';
 import { apiFetch } from '@/lib/client/api';
 import { hasLiked } from '@/lib/recipe-utils';
@@ -33,6 +34,8 @@ export default function RecipesPage() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [dietType, setDietType] = useState('');
+  /** "Hide recipes unsafe for me" (dietary profile), sent as `safeFor=me` */
+  const [hideUnsafe, setHideUnsafe] = useState(false);
   const requestId = useRef(0);
 
   const fetchRecipes = useCallback(
@@ -47,7 +50,14 @@ export default function RecipesPage() {
           setLoadingMore(true);
         }
         const data = await apiFetch<RecipesResponse>('/recipes', {
-          query: { category, dietType, search: opts.search ?? search, page, limit: PAGE_SIZE },
+          query: {
+            category,
+            dietType,
+            search: opts.search ?? search,
+            page,
+            limit: PAGE_SIZE,
+            safeFor: hideUnsafe ? 'me' : undefined, // the API ignores it for guests
+          },
         });
         if (id !== requestId.current) return; // a newer request superseded this one
         setRecipes((prev) => (page === 1 ? data.recipes || [] : [...prev, ...(data.recipes || [])]));
@@ -66,7 +76,7 @@ export default function RecipesPage() {
     },
     // `search` is intentionally read at call time (searching happens on submit, not on every keystroke)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [category, dietType]
+    [category, dietType, hideUnsafe]
   );
 
   // Re-fetch whenever a filter select changes.
@@ -102,10 +112,11 @@ export default function RecipesPage() {
     setCategory('');
     setDietType('');
     setSearch('');
-    if (!category && !dietType) fetchRecipes({ page: 1, search: '' });
+    setHideUnsafe(false);
+    if (!category && !dietType && !hideUnsafe) fetchRecipes({ page: 1, search: '' });
   };
 
-  const hasFilters = Boolean(category || dietType || search);
+  const hasFilters = Boolean(category || dietType || search || hideUnsafe);
   const canLoadMore = pagination ? pagination.page < pagination.pages : false;
 
   return (
@@ -169,6 +180,9 @@ export default function RecipesPage() {
             ))}
           </select>
 
+          {/* renders nothing for guests and for profiles without any diet / allergen / dislike */}
+          <HideUnsafeToggle value={hideUnsafe} onChange={setHideUnsafe} />
+
           <button type="submit" className="btn-primary">
             Search
           </button>
@@ -182,6 +196,9 @@ export default function RecipesPage() {
             )}
             {dietType && (
               <span className="rounded-full bg-savora-beige-100 px-2 py-1 text-xs text-savora-brown-600">{dietType}</span>
+            )}
+            {hideUnsafe && (
+              <span className="rounded-full bg-savora-green-50 px-2 py-1 text-xs text-savora-green-600">Safe for me</span>
             )}
             {search && (
               <span className="rounded-full bg-savora-brown-100 px-2 py-1 text-xs text-savora-brown-600">

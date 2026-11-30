@@ -89,7 +89,7 @@ describe('recommendations seed module', () => {
     expect(feed.items.length).toBeGreaterThanOrEqual(4); // favourites backfill the few unseen vegetarian recipes
     for (const i of feed.items) expect(i.recipe.title).not.toMatch(/chicken|beef|shrimp|mushroom|carbonara|tikka/i);
     expect(feed.items.map((i) => i.recipe.title).join('|')).not.toMatch(/beef tacos/i); // the dismissed one stays hidden
-    // CONV seeds the demo user's favourites without looking at her profile (chicken salad, egg toast): they must not define her taste
+    // whatever the demo user's favourites are (the core seed picks profile-safe ones), chicken / egg must never define her taste
     const reasons = feed.items.flatMap((i) => i.reasons.map((r) => r.text)).join(' | ');
     expect(reasons).not.toMatch(/\b(chicken|eggs?|beef|shrimp|bacon)\b/i);
   });
@@ -111,7 +111,8 @@ describe('recommendations seed module', () => {
     }
     await runSeedModules([recommendationsSeedModule], { force: false });
     const feed = await demoFeed();
-    expect(feed.items.length).toBeGreaterThanOrEqual(8);
+    // 6 new veg recipes + the unseen core ones; the demo user's 4 profile-safe favourites are already saved, so they are not suggested
+    expect(feed.items.length).toBeGreaterThanOrEqual(6);
     for (const i of feed.items) {
       expect(i.recipe.title).not.toMatch(/chicken|beef|shrimp|mushroom|carbonara|tikka/i);
       expect(i.reasons.length).toBeGreaterThan(0);

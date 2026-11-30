@@ -82,7 +82,7 @@ export default function ExportMenu({ list }: { list: ShoppingListDTO }) {
             className={item}
             onClick={() => {
               setOpen(false);
-              const blob = new Blob(['﻿', toCSV(list)], { type: 'text/csv;charset=utf-8' });
+              const blob = new Blob(['\uFEFF', toCSV(list)], { type: 'text/csv;charset=utf-8' });
               const url = URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;

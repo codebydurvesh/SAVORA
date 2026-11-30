@@ -1,10 +1,6 @@
-import * as React from 'react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-
-// vitest compiles TSX with the classic JSX runtime (tsconfig has jsx: preserve), which expects a global React
-(globalThis as { React?: unknown }).React = React;
 
 // next/link needs no router for static markup, but keep the test hermetic
 vi.mock('next/link', () => ({

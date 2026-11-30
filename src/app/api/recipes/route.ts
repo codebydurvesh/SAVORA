@@ -17,6 +17,7 @@ import {
   RECIPE_SOURCES,
 } from '@/lib/constants';
 import { deleteImage, uploadImage } from '@/lib/cloudinary';
+import { getSafeFilterForUser } from '@/features/dietary/server/queries';
 import { enrichRecipe } from '@/lib/food';
 import { assertSafeImage } from '@/lib/security/upload';
 import { Recipe } from '@/models/Recipe';
@@ -34,13 +35,18 @@ const listQuerySchema = z.object({
   author: z.string().refine(isValidObjectId, 'Invalid author id').optional(),
   source: z.enum(RECIPE_SOURCES).optional(),
   cuisine: z.string().trim().max(60).optional(),
+  /** `me` hides recipes that are unsafe for the signed-in user's dietary profile (ignored for guests) */
+  safeFor: z.enum(['me']).optional(),
 });
 
-/** GET /api/recipes - list with filters, search and pagination (full documents, nothing projected away). */
-export const GET = apiHandler(async (req) => {
+/**
+ * GET /api/recipes - list with filters, search and pagination (full documents, nothing projected away).
+ * Public; with a valid session `?safeFor=me` also applies the user's dietary profile (allergens, diet, dislikes).
+ */
+export const GET = apiHandler(async (req, { user }) => {
   const q = parseQuery(req, listQuerySchema);
 
-  const query: Record<string, unknown> = {};
+  let query: Record<string, unknown> = {};
   if (q.category) query.category = q.category;
   if (q.dietType) query.dietType = q.dietType;
   if (q.source) query.source = q.source;
@@ -61,6 +67,12 @@ export const GET = apiHandler(async (req) => {
     limit = Math.max(limit, ids.length);
   }
 
+  // `safeFor=me`: AND the user's dietary-profile filter (null for a pristine profile). Guests: ignored.
+  if (q.safeFor === 'me' && user) {
+    const safe = await getSafeFilterForUser(user.id);
+    if (safe) query = { $and: [query, safe] };
+  }
+
   const skip = (q.page - 1) * limit;
   const [recipes, total] = await Promise.all([
     Recipe.find(query).populate('author', 'name').sort({ createdAt: -1 }).skip(skip).limit(limit),
@@ -71,7 +83,7 @@ export const GET = apiHandler(async (req) => {
     recipes,
     pagination: { page: q.page, limit, total, pages: Math.ceil(total / limit) },
   };
-});
+}, { auth: 'optional' });
 
 const ingredientLine = z.object({
   name: z.string().trim().min(1, 'Ingredient name is required').max(100),
