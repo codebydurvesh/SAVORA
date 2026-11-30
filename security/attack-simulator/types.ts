@@ -69,6 +69,19 @@ export interface Evidence {
   screenshot?: string;
   /** Per-request log lines of multi-request attacks (method path -> status). */
   requests?: string[];
+  /** Requests of this attack that the hosting platform refused before they reached SAVORA (upstream.ts). */
+  upstream?: UpstreamEvidence;
+}
+
+export interface UpstreamEvidence {
+  /** requests refused by the hosting platform (0 for an attack that was not run at all) */
+  refused: number;
+  /** responses received in total during the attack */
+  of: number;
+  /** why the refusal was attributed to the platform (x-vercel-mitigated, or no SAVORA fingerprint) */
+  source: string;
+  /** the verdict the evidence would have produced without the correction; null = the attack was not run */
+  verdictBefore: Verdict | null;
 }
 
 export interface AttackResult {
@@ -91,7 +104,22 @@ export interface AttackResult {
 export interface CollateralCheck {
   name: string;
   passed: boolean;
+  /** Could not be judged (e.g. the hosting platform refused the check): neither a pass nor a failure. */
+  inconclusive?: boolean;
   detail: string;
+}
+
+/** Present when the hosting platform's firewall refused requests during the run. */
+export interface HostingFirewallMeta {
+  /** responses refused by the platform (API client + browser documents/fetches) */
+  refusals: number;
+  /** how often the run paused because the whole site was blocked for this IP */
+  pauses: number;
+  waitedSec: number;
+  /** a pause ended without the block lifting (the run stopped early or the clean-up failed) */
+  stillBlocked: boolean;
+  /** attacks left unjudged because of the platform (refused and not cleanly re-run, or not run) */
+  unjudged: number;
 }
 
 export interface RunMeta {
@@ -106,6 +134,7 @@ export interface RunMeta {
   requestBudget: number;
   adminEvidence: boolean;
   shieldModeNote?: string;
+  hostingFirewall?: HostingFirewallMeta;
   accountsCreated: number;
   accountsDeleted: number;
   cleanupVerified: boolean;

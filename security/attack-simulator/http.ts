@@ -4,6 +4,7 @@ import type { LookupFunction } from 'node:net';
 import { USER_AGENT } from './config';
 import { CONTRACT } from './contract';
 import { assertAttackEmailIsInert, assertSyntheticEmail, GuardError, isAdminEvidenceEmail, isUrlAllowed, type Allowlist, type ResolvedAddress } from './guard';
+import { countResponse, emptyTraffic, upstreamRefusal, type TrafficStats } from './upstream';
 import { extractRef, extractRetryAfter, safeJson, type Probe } from './verdict';
 
 /**
@@ -143,6 +144,8 @@ export interface HttpResult extends Probe {
   truncated: boolean;
   /** true when no response arrived because the server closed the connection (size cap, WAF drop) */
   closedByServer: boolean;
+  /** Set when the hosting platform (not SAVORA) refused the request: why it was attributed to the platform. */
+  upstream?: string | null;
 }
 
 export interface RequestSpec {
@@ -217,6 +220,7 @@ export class HttpClient {
   private chain: Promise<unknown> = Promise.resolve();
   private readonly agent: http.Agent;
   private readonly isHttps: boolean;
+  private readonly traffic: TrafficStats = emptyTraffic();
 
   constructor(private readonly opts: ClientOptions) {
     this.isHttps = opts.target.protocol === 'https:';
@@ -229,6 +233,11 @@ export class HttpClient {
 
   get budget(): RequestBudget {
     return this.opts.budget;
+  }
+
+  /** Snapshot of the responses so far and how many the hosting platform refused (see upstream.ts). */
+  get stats(): TrafficStats {
+    return { ...this.traffic };
   }
 
   private log(line: string): void {
@@ -316,6 +325,8 @@ export class HttpClient {
     const result = await this.send(method, path, headers, body, spec);
     result.latencyMs = Number((process.hrtime.bigint() - started) / 1_000_000n);
     this.lastEnd = Date.now();
+    result.upstream = upstreamRefusal(result);
+    countResponse(this.traffic, result.status, result.upstream);
 
     if (spec.jar && result.setCookies.length > 0) spec.jar.ingest(result.setCookies);
 
@@ -332,7 +343,7 @@ export class HttpClient {
       }
     }
 
-    this.log(`  ${method.padEnd(6)} ${path.length > 90 ? `${path.slice(0, 87)}...` : path} -> ${result.status || result.error} (${result.latencyMs} ms)${result.ref ? ` ${result.ref}` : ''}`);
+    this.log(`  ${method.padEnd(6)} ${path.length > 90 ? `${path.slice(0, 87)}...` : path} -> ${result.status || result.error} (${result.latencyMs} ms)${result.ref ? ` ${result.ref}` : ''}${result.upstream ? ' [refused by the hosting platform]' : ''}`);
     return result;
   }
 

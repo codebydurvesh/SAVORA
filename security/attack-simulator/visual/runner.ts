@@ -10,6 +10,7 @@ import type { Allowlist } from '../guard';
 import type { HttpClient } from '../http';
 import { progressLine } from '../report/console';
 import type { AttackResult } from '../types';
+import { applyUpstreamImpact, countResponse, emptyTraffic, notRunResult, trafficSince, upstreamRefusal, type TrafficStats, type UpstreamGuard } from '../upstream';
 import { setBanner, signUpBystander, v1, v10, v2, v3, v4, v5, v6, v7, v8, v9, type SceneEnv } from './scenes';
 import { firstSelector, launchBrowser, newGuardedContext, placeWindow, screenSize, screenshotJpeg, typeInto, watchDialogs, type DialogLog } from './browser';
 
@@ -24,6 +25,8 @@ export interface VisualInput {
   adminCreds: AdminCreds | null;
   log: (line: string) => void;
   isAborted?: () => boolean;
+  /** Hosting-platform firewall pauses (upstream.ts). */
+  upstream?: UpstreamGuard | null;
 }
 
 export interface VisualOutput {
@@ -31,6 +34,8 @@ export interface VisualOutput {
   fatal?: string;
   browserLabel?: string;
   blockedRequests: string[];
+  /** Browser documents/fetches the hosting platform refused (the API client counts its own). */
+  upstreamRefusals: number;
 }
 
 interface Win {
@@ -47,13 +52,23 @@ export async function runVisualMode(input: VisualInput): Promise<VisualOutput> {
   const { args, log } = input;
   const scenes = selectedScenes(args);
   const wantCsp = isSelected(args, 'AT-CFG-01', 'config');
-  const out: VisualOutput = { results: [], blockedRequests: [] };
+  const out: VisualOutput = { results: [], blockedRequests: [], upstreamRefusals: 0 };
   if (scenes.length === 0 && !wantCsp) return out;
 
   const origin = input.target.origin;
   const fast = args.fast;
   let browser: Browser | null = null;
   const windows: Win[] = [];
+  const guard = input.upstream ?? null;
+
+  // Hosting-platform refusals seen by the browser itself (pages and fetches; static assets are ignored).
+  const browserTraffic: TrafficStats = emptyTraffic();
+  const snapshot = (): { http: TrafficStats; browser: TrafficStats } => ({ http: input.http.stats, browser: { ...browserTraffic } });
+  const correct = (result: AttackResult, since: ReturnType<typeof snapshot>): AttackResult => {
+    const a = trafficSince(input.http.stats, since.http);
+    const b = trafficSince(browserTraffic, since.browser);
+    return applyUpstreamImpact(result, { refused: a.upstream + b.upstream, of: a.responses + b.responses, source: b.source ?? a.source ?? 'hosting platform' });
+  };
 
   try {
     const launched = await launchBrowser({ headless: args.headless, slowMo: args.slowMo ?? (fast || args.headless ? 0 : 90) }, log);
@@ -63,6 +78,15 @@ export async function runVisualMode(input: VisualInput): Promise<VisualOutput> {
 
     const openWindow = async (label: string): Promise<Win> => {
       const context = await newGuardedContext(b, { allowlist: input.allowlist, headless: args.headless, onBlocked: (u) => out.blockedRequests.push(u) });
+      context.on('response', (res) => {
+        try {
+          const type = res.request().resourceType();
+          if (type !== 'document' && type !== 'fetch' && type !== 'xhr') return;
+          countResponse(browserTraffic, res.status(), upstreamRefusal({ status: res.status(), headers: res.headers() }));
+        } catch {
+          /* response of a page that is already closed */
+        }
+      });
       const page = await context.newPage();
       const dialogs = watchDialogs(page);
       const win = { context, page, dialogs };
@@ -145,7 +169,10 @@ export async function runVisualMode(input: VisualInput): Promise<VisualOutput> {
     };
 
     // CSP console watch on the four public pages (reported under AT-CFG-01).
-    if (wantCsp) out.results.push(await cspWatch(env, getDef('AT-CFG-01')));
+    if (wantCsp) {
+      const since = snapshot();
+      out.results.push(correct(await cspWatch(env, getDef('AT-CFG-01')), since));
+    }
 
     // The bystander signs up through the real form in its own window (setup, not an attack).
     let bystanderWin: Win | null = null;
@@ -156,13 +183,26 @@ export async function runVisualMode(input: VisualInput): Promise<VisualOutput> {
     }
 
     let n = 0;
-    for (const scene of scenes) {
+    /** The previous scene was refused by the platform: check (one health probe) before the next scene. */
+    let suspect = (browserTraffic.upstream > 0 || input.http.stats.upstream > 0) && !!guard;
+    for (let i = 0; i < scenes.length; i++) {
+      const scene = scenes[i];
       if (input.isAborted?.()) {
         log(yellow('  aborted by the operator: skipping the remaining scenes...'));
         break;
       }
+      if (suspect && guard) {
+        suspect = false;
+        if ((await guard.ensureClear('attacks')) === 'stuck') {
+          const source = guard.lastStuckSource ?? 'hosting platform';
+          for (const rest of scenes.slice(i)) out.results.push(notRunResult(getDef(rest.attackId), 'visual', source, guard.waitedSec));
+          log(yellow(`  ${scenes.length - i} remaining scene(s) not run: the hosting platform is still blocking this IP.`));
+          break;
+        }
+      }
       n++;
       let result: AttackResult;
+      const since = snapshot();
       try {
         result = await runScene(scene.id, env, bystanderWin, closeWindow);
       } catch (err) {
@@ -171,6 +211,8 @@ export async function runVisualMode(input: VisualInput): Promise<VisualOutput> {
         result = { ...makeResult(def, Date.now(), { verdict: 'INCONCLUSIVE', actual: 'scene failed', notes: [`Visual scene ${scene.id} failed: ${(err as Error).message.split('\n')[0]}`] }, { screenshot: shot }), mode: 'visual' };
         if (args.verbose) log(gray((err as Error).stack ?? ''));
       }
+      result = correct(result, since);
+      suspect = !!result.evidence.upstream;
       out.results.push(result);
       log(progressLine(n, scenes.length, result));
       if (args.verbose) for (const note of result.notes) log(gray(`        note: ${note}`));
@@ -182,7 +224,12 @@ export async function runVisualMode(input: VisualInput): Promise<VisualOutput> {
     await browser?.close().catch(() => undefined);
   }
 
+  out.upstreamRefusals = browserTraffic.upstream;
+
   // Clean-up of everything the visual phase created (vis-victim, vis-bystander and any accepted hostile signup).
+  // If the platform blocked this IP during the scenes, wait for the block to lift first so nothing is left behind.
+  const pending = input.accounts.accounts.some((a) => a.registered && !a.deleted);
+  if (pending && guard && (browserTraffic.upstream > 0 || input.http.stats.upstream > 0)) await guard.ensureClear('clean-up').catch(() => 'stuck');
   const { failed } = await input.accounts.cleanupAll();
   if (failed.length > 0) log(red(`  visual clean-up incomplete: ${failed.join('; ')}`));
   if (out.blockedRequests.length > 0) log(gray(`  the browser guard aborted ${out.blockedRequests.length} request(s) to hosts outside the allow-list`));

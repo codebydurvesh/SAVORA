@@ -38,12 +38,33 @@ VULNERABLE, 2 for usage or safety refusals, 3 if the server is down or setup fai
 | **BLOCKED** | expected defensive status, no session cookie, `GET /api/auth/me` still 401, and a positive control worked |
 | **MITIGATED** | defended, but by a deeper layer than intended or with a documented dev-only relaxation (CSP `unsafe-eval`, no HSTS on http) |
 | **VULNERABLE** | the attack worked, the server answered 5xx, or an expected control is missing |
-| **INCONCLUSIVE** | a 429 masked the validation layer, a control failed, or there was no response (excluded from the score) |
+| **INCONCLUSIVE** | a 429 masked the validation layer, a control failed, there was no response, or the hosting platform refused the request before SAVORA saw it (excluded from the score) |
 | **SKIPPED** | prerequisite missing, e.g. no recipe, endpoint absent, or a browser-only attack in API mode |
 
 Score = severity weighted (critical 3, high 2, medium 1; BLOCKED 1.0, MITIGATED 0.6, VULNERABLE 0). The grade is capped when
 anything is VULNERABLE. Every `EVT-xxxxxxxx` reference the app returns is looked up in the Security Center feed when the
 seeded admin (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` in `.env.local`, read-only, never printed) is available.
+
+## Running against a deployment (hosting-platform firewall)
+
+On Vercel the simulator's traffic passes **Vercel's own firewall before it reaches SAVORA**. Once one IP has sent enough
+attack payloads, Vercel blocks that IP for the whole site for a few minutes: every page and API answers a bare 403, even
+`/api/health`. Those refusals say nothing about SAVORA, so `upstream.ts` handles them:
+
+- **Classification.** SAVORA tags every 403/429 it sends (the `X-Shield-Ref` header of a shield block, or the
+  `{"success": false, ...}` JSON envelope). A response with `x-vercel-mitigated`, or a 403/429 without SAVORA's tag, is
+  attributed to the platform.
+- **No false verdicts.** An attack with any request refused by the platform is **INCONCLUSIVE**, never VULNERABLE and never
+  BLOCKED. The verdict the raw evidence would have produced is kept in the report (`evidence.upstream.verdictBefore`).
+- **Pause, don't push.** If `/api/health` is refused too, the run sends **no attack traffic** and checks the health route every
+  20 s until the block lifts (at most 6 minutes in total), then re-runs the affected attack once. If the block outlasts that,
+  the run stops and the remaining attacks are reported as *not run*.
+- **Clean-up waits too.** Before deleting the test accounts the run waits for the block to lift (up to 3 minutes more). If it
+  still cannot delete them, run `simulate-attack.prod.bat api --cleanup` a few minutes later. A run that starts while the IP is
+  still blocked waits the same way.
+
+The report's summary and *Run details* say how many requests the platform refused and how long the run paused. The
+complete measurement of SAVORA's own defences is the local run (`simulate-attack.bat`).
 
 ## What each suite proves
 
@@ -88,7 +109,7 @@ failed XSS test. `bypassCSP` is never used.
 ## Layout
 
 `index.ts` entry point | `contract.ts` every assumption about the app (cookie names, headers, paths, test ids: fix mismatches there) |
-`catalogue.ts` the attack table | `verdict.ts`, `score.ts` pure evaluation | `guard.ts` ethics guard | `http.ts` node:http client with budget,
+`catalogue.ts` the attack table | `verdict.ts`, `score.ts` pure evaluation | `upstream.ts` hosting-platform firewall detection and pauses | `guard.ts` ethics guard | `http.ts` node:http client with budget,
 pacing and cookie jar | `accounts.ts` | `attacks/*` API suites | `visual/*` Playwright scenes and banner | `report/*` HTML, console, JSON |
 `healthcheck.cjs` used by the .bat | `dev/mock-app.ts` a rehearsal imitation of the hardened app.
 

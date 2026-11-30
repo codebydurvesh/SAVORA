@@ -1,6 +1,7 @@
 import { bold, box, cyan, dim, gray, green, red, table, truncate, verdictBadge, verdictColor, yellow } from '../ansi';
 import { mergeByAttack } from '../score';
 import type { AttackResult, RunReport } from '../types';
+import { platformOutcomeText } from '../upstream';
 
 /** One live progress line while the suites run. */
 export function progressLine(index: number, total: number, r: AttackResult): string {
@@ -46,9 +47,16 @@ export function renderConsole(report: RunReport): string {
     `Score   ${gradeColour(bold(`${s.score.toFixed(1)} / 100   grade ${s.grade}`))}`,
     `${green(`Blocked ${s.blocked}`)}   ${cyan(`Mitigated ${s.mitigated}`)}   ${s.vulnerable > 0 ? red(bold(`VULNERABLE ${s.vulnerable}`)) : `Vulnerable ${s.vulnerable}`}   ${yellow(`Inconclusive ${s.inconclusive}`)}   ${gray(`Skipped ${s.skipped}`)}   (${counted} of ${s.total} judged)`,
   ];
+  const fw = report.meta.hostingFirewall;
+  if (fw) {
+    lines.push('', yellow(bold('Hosting platform firewall')));
+    lines.push(`  The platform in front of SAVORA (e.g. Vercel Firewall) refused ${fw.refusals} request(s) from this IP`);
+    lines.push(`  (${fw.pauses} pause(s), ${fw.waitedSec}s waited${fw.stillBlocked ? ', still blocked at the end' : ''}). Those requests never reached SAVORA.`);
+    lines.push(`  ${platformOutcomeText(fw.unjudged)}`);
+  }
   if (report.collateral.length > 0) {
     lines.push('', bold('Were other users affected?'));
-    for (const c of report.collateral) lines.push(`  ${c.passed ? green('[ OK ]') : red('[FAIL]')} ${c.name}: ${c.detail}`);
+    for (const c of report.collateral) lines.push(`  ${c.passed ? green('[ OK ]') : c.inconclusive ? yellow('[ ?? ]') : red('[FAIL]')} ${c.name}: ${c.detail}`);
   }
   const vulnerable = merged.filter((r) => r.verdict === 'VULNERABLE');
   if (vulnerable.length > 0) {

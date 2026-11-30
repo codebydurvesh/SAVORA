@@ -17,6 +17,16 @@ export const COUNTDOWN_SEC = 5;
 /** Longest Retry-After the simulator is willing to wait for. */
 export const MAX_RETRY_WAIT_SEC = 150;
 
+/**
+ * Hosting-platform firewall pauses (upstream.ts). When the platform in front of SAVORA (Vercel) blocks this IP for the
+ * whole site, the run sends NO attack traffic and polls GET /api/health every UPSTREAM_POLL_SEC until the block lifts.
+ * All attack pauses together may last UPSTREAM_WAIT_BUDGET_SEC; the clean-up (and a run that starts blocked) may wait
+ * UPSTREAM_CLEANUP_EXTRA_SEC more, so no test account is left behind. Worst case: ~27 health requests in total.
+ */
+export const UPSTREAM_WAIT_BUDGET_SEC = 360;
+export const UPSTREAM_CLEANUP_EXTRA_SEC = 180;
+export const UPSTREAM_POLL_SEC = 20;
+
 export interface Timings {
   /** pause between two HTTP requests */
   paceMs: number;

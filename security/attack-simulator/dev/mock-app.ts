@@ -23,6 +23,19 @@ export interface MockOptions {
   weak?: WeakFlag[];
   /** refresh grace window in ms (the simulator's --fast run waits 1.5 s) */
   graceMs?: number;
+  /**
+   * Imitates a hosting-platform firewall (Vercel) in front of the app: after `afterShieldBlocks` shield blocks it refuses
+   * EVERY request with an untagged 403 for `durationMs`, at most `times` times (default 1). `header: false` omits
+   * x-vercel-mitigated so only the missing SAVORA fingerprint gives the platform away.
+   */
+  firewall?: { afterShieldBlocks: number; durationMs: number; times?: number; header?: boolean };
+}
+
+export interface MockFirewallState {
+  activations: number;
+  refused: number;
+  /** ends the current block immediately */
+  lift: () => void;
 }
 
 interface User {
@@ -136,6 +149,7 @@ export interface MockApp {
   port: number;
   events: MockEvent[];
   users: Map<string, User>;
+  firewall: MockFirewallState;
   close: () => Promise<void>;
 }
 
@@ -150,6 +164,15 @@ export async function startMockApp(options: MockOptions = {}): Promise<MockApp> 
   const distinct = new Set<string>();
   let ipCooldownUntil = 0;
   const regBucket: number[] = [];
+  let edgeBlockUntil = 0;
+  let shieldBlocksSinceEdge = 0;
+  const firewall: MockFirewallState = {
+    activations: 0,
+    refused: 0,
+    lift: () => {
+      edgeBlockUntil = 0;
+    },
+  };
 
   const adminEmail = options.adminEmail ?? 'admin@mock.savora';
   const adminPassword = options.adminPassword ?? 'Adm!n-Mock-Pass-77';
@@ -205,6 +228,15 @@ export async function startMockApp(options: MockOptions = {}): Promise<MockApp> 
   function record(type: string, blocked: boolean, req: http.IncomingMessage, payload?: string): string {
     const e: MockEvent = { eventId: evtId(), type, severity: 'high', blocked, ip: '127.0.0.1', path: (req.url ?? '/').slice(0, 200), payload: payload?.slice(0, 200), createdAt: new Date().toISOString() };
     events.unshift(e);
+    const fw = options.firewall;
+    if (fw && blocked && firewall.activations < (fw.times ?? 1) && Date.now() >= edgeBlockUntil) {
+      shieldBlocksSinceEdge++;
+      if (shieldBlocksSinceEdge >= fw.afterShieldBlocks) {
+        shieldBlocksSinceEdge = 0;
+        firewall.activations++;
+        edgeBlockUntil = Date.now() + fw.durationMs;
+      }
+    }
     return e.eventId;
   }
 
@@ -613,6 +645,16 @@ export async function startMockApp(options: MockOptions = {}): Promise<MockApp> 
   }
 
   const server = http.createServer((req, res) => {
+    if (Date.now() < edgeBlockUntil) {
+      // The "platform" answers before the app: no SAVORA headers, no X-Shield-Ref, no JSON envelope.
+      firewall.refused++;
+      req.resume();
+      const headers: Record<string, string> = { 'Content-Type': 'text/html; charset=utf-8', Server: 'MockPlatform', Connection: 'close' };
+      if (options.firewall?.header !== false) headers['x-vercel-mitigated'] = 'deny';
+      res.writeHead(403, headers);
+      res.end('<!doctype html><title>403</title><h1>Forbidden</h1>');
+      return;
+    }
     handle(req, res).catch(() => {
       if (!res.headersSent) fail(res, 500, 'Internal server error');
     });
@@ -625,6 +667,7 @@ export async function startMockApp(options: MockOptions = {}): Promise<MockApp> 
     port,
     events,
     users,
+    firewall,
     close: () => new Promise<void>((resolve) => { server.closeAllConnections?.(); server.close(() => resolve()); }),
   };
 }

@@ -11,7 +11,8 @@ import { GuardError } from './guard';
 import { BudgetExceededError, type HttpClient } from './http';
 import { progressLine } from './report/console';
 import { mergeByAttack } from './score';
-import type { AttackResult, CollateralCheck } from './types';
+import type { AttackDef, AttackResult, CollateralCheck } from './types';
+import { applyUpstreamImpact, notRunResult, trafficSince, type ClearState, type UpstreamGuard } from './upstream';
 import { applyRefVerification } from './verdict';
 
 /** API mode: account setup, warm-up, the attack suites in budget order, evidence verification and clean-up. */
@@ -28,6 +29,8 @@ export interface ApiRunInput {
   sleep?: (ms: number) => Promise<void>;
   /** Polled between attacks (Ctrl+C). */
   isAborted?: () => boolean;
+  /** Hosting-platform firewall pauses (upstream.ts). Without it, platform refusals still make attacks INCONCLUSIVE. */
+  upstream?: UpstreamGuard | null;
 }
 
 export interface ApiRunOutput {
@@ -43,6 +46,19 @@ export interface ApiRunOutput {
 }
 
 const RETRY_SUITES = new Set(['injection', 'xss', 'access', 'config', 'abuse']);
+/** Never repeated: the credential-stuffing cap (MAX_STUFFING_ATTEMPTS) is a promise per run, not per try. */
+const NEVER_RERUN = new Set(['AT-AUTH-02']);
+
+/**
+ * May an attack the platform refused be re-run once the block lifts? Only when the re-run starts from a clean state:
+ * either SAVORA saw none of it (every response was a platform refusal), or the suite is stateless (the same suites the
+ * Retry-After retry repeats). A half-seen brute force or session test is left INCONCLUSIVE instead.
+ */
+export function mayRerunAfterPlatformBlock(def: Pick<AttackDef, 'id' | 'suite'>, upstream: { refused: number; of: number } | undefined): boolean {
+  if (!upstream || NEVER_RERUN.has(def.id)) return false;
+  const savoraSawNothing = upstream.of > 0 && upstream.refused >= upstream.of;
+  return savoraSawNothing || RETRY_SUITES.has(def.suite);
+}
 
 export function selectedAttacks(args: Pick<CliArgs, 'only' | 'skip'>): string[] {
   return EXECUTION_ORDER.filter((id) => isSelected(args, id, getDef(id).suite));
@@ -51,7 +67,24 @@ export function selectedAttacks(args: Pick<CliArgs, 'only' | 'skip'>): string[] 
 export function collateralFrom(results: readonly AttackResult[]): CollateralCheck[] {
   return mergeByAttack(results)
     .filter((r) => r.suite === 'collateral' && r.verdict !== 'SKIPPED')
-    .map((r) => ({ name: r.name, passed: r.verdict === 'BLOCKED' || r.verdict === 'MITIGATED', detail: `${r.actual}${r.notes[0] ? ` - ${r.notes[0]}` : ''}` }));
+    .map((r) => ({
+      name: r.name,
+      passed: r.verdict === 'BLOCKED' || r.verdict === 'MITIGATED',
+      inconclusive: r.verdict === 'INCONCLUSIVE',
+      detail: `${r.actual}${r.notes[0] ? ` - ${r.notes[0]}` : ''}`,
+    }));
+}
+
+/** Runs one attack function and turns hosting-platform refusals during it into INCONCLUSIVE (upstream.ts). */
+async function runAttackOnce(ctx: RunContext, def: AttackDef): Promise<AttackResult> {
+  const before = ctx.http.stats;
+  const result = await ATTACKS[def.id](ctx, def);
+  const d = trafficSince(ctx.http.stats, before);
+  return applyUpstreamImpact(result, { refused: d.upstream, of: d.responses, source: d.source ?? 'hosting platform' });
+}
+
+async function clearOfPlatformBlock(guard: UpstreamGuard | null | undefined, purpose: 'attacks' | 'clean-up' = 'attacks'): Promise<ClearState> {
+  return guard ? guard.ensureClear(purpose) : 'clear';
 }
 
 async function warmUp(ctx: RunContext): Promise<void> {
@@ -119,6 +152,8 @@ export async function runApiMode(input: ApiRunInput): Promise<ApiRunOutput> {
     cache: new Map(),
   };
 
+  const guard = input.upstream ?? null;
+
   try {
     if (input.admin) await input.admin.login();
     await warmUp(ctx);
@@ -126,10 +161,19 @@ export async function runApiMode(input: ApiRunInput): Promise<ApiRunOutput> {
     const needAccounts = selected.some((id) => !NO_ACCOUNT_ATTACKS.has(id));
     if (needAccounts) {
       ctx.log(dim('  creating synthetic test accounts (*@savora.test)...'));
-      const problem = await setupAccounts(ctx);
-      if (problem) return { ...out, fatal: problem, ...(await finishCleanup(ctx)) };
+      const beforeSetup = ctx.http.stats;
+      let problem = await setupAccounts(ctx);
+      if (problem && trafficSince(ctx.http.stats, beforeSetup).upstream > 0) {
+        if ((await clearOfPlatformBlock(guard)) === 'lifted') {
+          ctx.log(dim('  retrying the account setup now that the platform block lifted...'));
+          problem = await setupAccounts(ctx);
+        }
+        if (problem) problem += ' (refused by the hosting platform firewall, not by SAVORA: wait a few minutes and run again)';
+      }
+      if (problem) return { ...out, fatal: problem, ...(await finishCleanup(ctx, guard)) };
       // Positive control for every injection verdict: the REAL owner can log in with the real password.
-      const login = await accounts.login(ctx.victim);
+      let login = await accounts.login(ctx.victim);
+      if (login.upstream && (await clearOfPlatformBlock(guard)) === 'lifted') login = await accounts.login(ctx.victim);
       ctx.controls.loginResult = login;
       ctx.controls.loginWorks = login.status === 200 && ctx.victim.jar.has(CONTRACT.cookies.access);
       ctx.log(ctx.controls.loginWorks ? green('  positive control OK: the victim can log in with the right password') : yellow(`  positive control FAILED (login -> ${login.status}): injection verdicts will be INCONCLUSIVE`));
@@ -139,23 +183,51 @@ export async function runApiMode(input: ApiRunInput): Promise<ApiRunOutput> {
     ctx.recipeId = typeof first?._id === 'string' ? first._id : null;
 
     let n = 0;
-    for (const id of selected) {
+    /** The previous attack was refused by the platform: check (one health probe) before sending the next one. */
+    let suspect = false;
+    let stopped = false;
+    for (let i = 0; i < selected.length; i++) {
+      const id = selected[i];
       if (input.isAborted?.()) {
         input.log(yellow('  aborted by the operator: skipping the remaining attacks, cleaning up...'));
         break;
       }
       const def = getDef(id);
-      const fn = ATTACKS[id];
+      if (suspect) {
+        suspect = false;
+        if ((await clearOfPlatformBlock(guard)) === 'stuck') {
+          stopNotRun(out, selected.slice(i), guard, input.log);
+          stopped = true;
+          break;
+        }
+      }
       n++;
       let result: AttackResult;
+      let stuck = false;
       try {
-        result = await fn(ctx, def);
-        if (result.verdict === 'INCONCLUSIVE' && RETRY_SUITES.has(def.suite) && result.evidence.retryAfterSec && result.evidence.retryAfterSec <= MAX_RETRY_WAIT_SEC) {
+        result = await runAttackOnce(ctx, def);
+        if (result.verdict === 'INCONCLUSIVE' && !result.evidence.upstream && RETRY_SUITES.has(def.suite) && result.evidence.retryAfterSec && result.evidence.retryAfterSec <= MAX_RETRY_WAIT_SEC) {
           input.log(dim(`  ${id}: rate limited (Retry-After ${result.evidence.retryAfterSec}s), waiting and retrying once...`));
           await sleep((result.evidence.retryAfterSec + 1) * 1000);
-          const again = await fn(ctx, def);
+          const again = await runAttackOnce(ctx, def);
           again.notes = [...again.notes, 'Re-run once after waiting out Retry-After.'];
           result = again;
+        }
+        if (result.evidence.upstream) {
+          // Whole site blocked for this IP? Then pause, and re-run this attack once the block lifts. If only this
+          // attack's own requests were refused (an edge rule on the payload), a re-run would be refused the same way.
+          const state = await clearOfPlatformBlock(guard);
+          if (state === 'lifted' && mayRerunAfterPlatformBlock(def, result.evidence.upstream)) {
+            input.log(dim(`  ${id}: re-running once now that the platform lets this IP through again...`));
+            const again = await runAttackOnce(ctx, def);
+            again.notes = [...again.notes, 'Re-run once after the hosting platform firewall block lifted.'];
+            result = again;
+            suspect = !!again.evidence.upstream;
+          } else if (state === 'lifted') {
+            result = { ...result, notes: [...result.notes, 'Not re-run: SAVORA had already seen part of this attack, so a second run would not start from a clean state (or would exceed a per-run cap).'] };
+          } else if (state === 'stuck') {
+            stuck = true;
+          }
         }
       } catch (err) {
         if (err instanceof BudgetExceededError) {
@@ -173,13 +245,19 @@ export async function runApiMode(input: ApiRunInput): Promise<ApiRunOutput> {
         input.log(gray(`        actual: ${result.actual}`));
         for (const note of result.notes) input.log(gray(`        note:   ${note}`));
       }
+      if (stuck) {
+        stopNotRun(out, selected.slice(i + 1), guard, input.log);
+        stopped = true;
+        break;
+      }
     }
+    if (stopped) input.log(yellow('  The run stopped early because of the platform block. Nothing above is a SAVORA failure; re-run later or use the local simulator.'));
     out.stuffingRan = ctx.stuffingRan;
   } catch (err) {
     out.fatal = `API run aborted: ${(err as Error).message}`;
   }
 
-  const fin = await finishCleanup(ctx);
+  const fin = await finishCleanup(ctx, guard);
   Object.assign(out, fin);
 
   out.adminFeedCalls = input.admin?.feedCalls ?? 0;
@@ -207,14 +285,29 @@ function errorResult(id: string, message: string): AttackResult {
   };
 }
 
+/** Remaining attacks after the platform kept blocking this IP: reported as not run, never sent. */
+function stopNotRun(out: ApiRunOutput, rest: readonly string[], guard: UpstreamGuard | null, log: (line: string) => void): void {
+  const source = guard?.lastStuckSource ?? 'hosting platform';
+  for (const id of rest) out.results.push(notRunResult(getDef(id), 'api', source, guard?.waitedSec ?? 0));
+  if (rest.length > 0) log(yellow(`  ${rest.length} remaining attack(s) not sent: the hosting platform is still blocking this IP.`));
+}
+
 /** Always runs: deletes whatever is left (also when COL-04 was not selected or the run crashed). */
-async function finishCleanup(ctx: RunContext): Promise<Pick<ApiRunOutput, 'accountsCreated' | 'accountsDeleted' | 'cleanupVerified'>> {
+async function finishCleanup(ctx: RunContext, guard: UpstreamGuard | null = null): Promise<Pick<ApiRunOutput, 'accountsCreated' | 'accountsDeleted' | 'cleanupVerified'>> {
   const created = ctx.accounts.accounts.filter((a) => a.registered).length;
   const stillThere = ctx.accounts.accounts.filter((a) => a.registered && !a.deleted);
   if (stillThere.length > 0) {
+    // The platform blocked this IP during the run: wait for the block to lift first, so no test account is left behind.
+    if (guard && ctx.http.stats.upstream > 0) await clearOfPlatformBlock(guard, 'clean-up').catch(() => 'stuck');
     ctx.log(dim(`  clean-up: deleting ${stillThere.length} remaining test account(s)...`));
+    const before = ctx.http.stats;
     const { failed } = await ctx.accounts.cleanupAll();
-    if (failed.length > 0) ctx.log(red(`  clean-up incomplete: ${failed.join('; ')}  (run: npm run attack:sim -- --cleanup)`));
+    if (failed.length > 0) {
+      ctx.log(red(`  clean-up incomplete: ${failed.join('; ')}  (run: npm run attack:sim -- --cleanup)`));
+      if (trafficSince(ctx.http.stats, before).upstream > 0) {
+        ctx.log(yellow('  The hosting platform firewall refused the clean-up, not SAVORA. Wait a few minutes, then run the clean-up command above (prod: simulate-attack.prod.bat api --cleanup).'));
+      }
+    }
   }
   const deleted = ctx.accounts.accounts.filter((a) => a.registered && a.deleted).length;
   return { accountsCreated: created, accountsDeleted: deleted, cleanupVerified: deleted === created };

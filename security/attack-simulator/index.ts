@@ -21,11 +21,12 @@ import { HttpClient, RequestBudget } from './http';
 import { renderConsole } from './report/console';
 import { openInBrowser, writeReports } from './report/files';
 import { collateralFrom, runApiMode, selectedAttacks, verifyReferences } from './runner';
-import { exitCodeFor, summarise } from './score';
+import { exitCodeFor, mergeByAttack, summarise } from './score';
 import { cooldownRemainingSec, readState, writeState, type SimState } from './state';
 import { newRunId } from './secrets';
-import type { AttackResult, RunReport } from './types';
+import type { AttackResult, HostingFirewallMeta, RunReport } from './types';
 import { bannerText, consentCountdown, printDisclaimer, section } from './ui';
+import { platformOutcomeText, touchedByPlatform, UpstreamGuard } from './upstream';
 import { runVisualMode, selectedScenes } from './visual/runner';
 
 const write = (s: string): void => {
@@ -113,9 +114,27 @@ async function main(): Promise<number> {
   });
   const runId = newRunId();
   const makeManager = (): AccountManager => new AccountManager({ http, store, runId, log });
+  // One shared pause budget for the whole run (visual + API): see upstream.ts.
+  const upstream = new UpstreamGuard({
+    probe: () => http.get(CONTRACT.paths.health, { timeoutMs: 10_000 }),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    log,
+    isAborted: () => aborted,
+  });
 
   // ---- 3. Is the app up? -------------------------------------------------------------------------------------------
-  const health = await http.get(CONTRACT.paths.health, { timeoutMs: 10_000 });
+  let health = await http.get(CONTRACT.paths.health, { timeoutMs: 10_000 });
+  if (health.upstream) {
+    // Typically the after-effect of a previous run: the platform lifts its block by itself after a few minutes.
+    out(yellow('The hosting platform is refusing this IP before SAVORA sees anything (often left over from a previous run).'));
+    if (await upstream.waitForLift(health.upstream, 'start')) health = await http.get(CONTRACT.paths.health, { timeoutMs: 10_000 });
+  }
+  if (health.upstream) {
+    out(red(bold('Blocked by the hosting platform: ')) + `${origin}${CONTRACT.paths.health} is refused for this IP (${health.upstream}).`);
+    out(gray('This block comes from the platform (e.g. Vercel Firewall), not from SAVORA. Try again in a few minutes.'));
+    http.destroy();
+    return 3;
+  }
   if (health.status !== 200) {
     out(red(bold('Server not reachable: ')) + `${origin}${CONTRACT.paths.health} answered ${health.status || health.error || 'nothing'}.`);
     out(gray('Start the app first (npm run dev), or use simulate-attack.bat which starts it for you.'));
@@ -162,6 +181,7 @@ async function main(): Promise<number> {
   const managers: AccountManager[] = [];
   let stuffingRan = false;
   let fatal: string | undefined;
+  let browserRefusals = 0;
   const nextVersion = readNextVersion(cwd);
 
   let admin: AdminEvidence | null = null;
@@ -186,8 +206,9 @@ async function main(): Promise<number> {
     out(section(`VISUAL MODE  -  ${scenes.length} scenes in a real browser`));
     const manager = makeManager();
     managers.push(manager);
-    const v = await runVisualMode({ http, accounts: manager, args, target: check.url, allowlist: check.allowlist, adminCreds: creds, log, isAborted: () => aborted });
+    const v = await runVisualMode({ http, accounts: manager, args, target: check.url, allowlist: check.allowlist, adminCreds: creds, log, isAborted: () => aborted, upstream });
     results.push(...v.results);
+    browserRefusals += v.upstreamRefusals;
     if (v.fatal) {
       out(red(`Visual mode could not run: ${v.fatal}`));
       if (args.mode === 'visual') fatal = v.fatal;
@@ -200,7 +221,9 @@ async function main(): Promise<number> {
     const manager = makeManager();
     managers.push(manager);
     if (admin && !admin.available) await admin.login();
-    const api = await runApiMode({ http, admin, accounts: manager, args, timings, target: check.url, nextVersion, log, isAborted: () => aborted });
+    // The visual phase may have ended inside a platform block: make sure the site answers before the API suites start.
+    if (http.stats.upstream > 0 || browserRefusals > 0) await upstream.ensureClear('attacks').catch(() => 'stuck');
+    const api = await runApiMode({ http, admin, accounts: manager, args, timings, target: check.url, nextVersion, log, isAborted: () => aborted, upstream });
     results.push(...api.results);
     stuffingRan = api.stuffingRan;
     if (api.fatal) {
@@ -220,6 +243,18 @@ async function main(): Promise<number> {
   const deleted = managers.reduce((n, m) => n + m.accounts.filter((a) => a.registered && a.deleted).length, 0);
   const leftover = store.state.accounts.length;
   const summary = summarise(results);
+  const collateral = collateralFrom(results);
+  const refusals = http.stats.upstream + browserRefusals;
+  const hostingFirewall: HostingFirewallMeta | undefined =
+    refusals > 0 || upstream.incidents.length > 0
+      ? {
+          refusals,
+          pauses: upstream.incidents.length,
+          waitedSec: upstream.waitedSec,
+          stillBlocked: upstream.incidents.some((i) => !i.lifted),
+          unjudged: mergeByAttack(results).filter(touchedByPlatform).length,
+        }
+      : undefined;
   const finishedAt = new Date();
   const report: RunReport = {
     meta: {
@@ -234,13 +269,14 @@ async function main(): Promise<number> {
       requestBudget: REQUEST_BUDGET,
       adminEvidence: !!admin?.available,
       shieldModeNote: args.layers ? 'Target runs with SHIELD_MODE=monitor: layers 1-2 only log, so layers 3-7 (schemas, auth, escaping) did the stopping.' : undefined,
+      hostingFirewall,
       accountsCreated: created,
       accountsDeleted: deleted,
       cleanupVerified: created === deleted && leftover === 0,
       tool: TOOL_NAME,
     },
     results,
-    collateral: collateralFrom(results),
+    collateral,
     summary,
   };
 
@@ -267,7 +303,13 @@ async function main(): Promise<number> {
   if (summary.vulnerable > 0) {
     out(red(bold(`\nResult: ${summary.vulnerable} VULNERABLE finding(s): see the report.`)));
   } else if (results.length > 0) {
-    out(green(bold('\nResult: no attack succeeded. Defences held, other users were not affected.')));
+    const collateralUnknown = collateral.some((c) => c.inconclusive);
+    out(green(bold(`\nResult: no attack succeeded. Defences held${collateralUnknown ? ' (some collateral checks could not be judged: see below)' : ', other users were not affected'}.`)));
+  }
+  if (hostingFirewall) {
+    out(yellow(`Note: the hosting platform's firewall refused ${hostingFirewall.refusals} request(s) from this IP (${hostingFirewall.pauses} pause(s), ${hostingFirewall.waitedSec}s waited).`));
+    out(yellow(`      ${platformOutcomeText(hostingFirewall.unjudged)}`));
+    if (hostingFirewall.unjudged > 0) out(yellow('      For a complete measurement of SAVORA itself, run again later or use the local simulator (simulate-attack.bat).'));
   }
   return exitCodeFor(summary);
 }

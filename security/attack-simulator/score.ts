@@ -19,7 +19,8 @@ export interface MergedResult extends AttackResult {
 
 /**
  * An attack that ran both through the API and through the real UI counts ONCE: the worst verdict wins, and a SKIPPED
- * twin never hides a real result. The losing result is kept in `also` so the report can show both pieces of evidence.
+ * twin never hides a real result. A twin the hosting platform refused (evidence.upstream: SAVORA never saw it) never
+ * hides a twin that did reach SAVORA. The losing result is kept in `also` so the report can show both pieces of evidence.
  */
 export function mergeByAttack(results: readonly AttackResult[]): MergedResult[] {
   const groups = new Map<string, AttackResult[]>();
@@ -35,7 +36,8 @@ export function mergeByAttack(results: readonly AttackResult[]): MergedResult[] 
   for (const id of order) {
     const list = groups.get(id)!;
     const real = list.filter((r) => r.verdict !== 'SKIPPED');
-    const pool = real.length > 0 ? real : list;
+    const reachedSavora = real.filter((r) => r.evidence.upstream === undefined);
+    const pool = reachedSavora.length > 0 ? reachedSavora : real.length > 0 ? real : list;
     const primary = pool.reduce((a, b) => (RANK[b.verdict] > RANK[a.verdict] ? b : a));
     out.push({ ...primary, also: list.filter((r) => r !== primary) });
   }

@@ -1,6 +1,7 @@
 import { OWASP_LABELS, SUITE_TITLES } from '../catalogue';
 import { mergeByAttack, type MergedResult } from '../score';
 import type { AttackResult, Evidence, RunReport, SuiteId, Verdict } from '../types';
+import { platformOutcomeText } from '../upstream';
 
 /**
  * Self-contained HTML pentest report: ONE file, CSS only, no JavaScript (so an attack string that somehow reached the
@@ -133,11 +134,20 @@ function conclusion(report: RunReport): { cls: string; text: string } {
   if (s.vulnerable > 0) {
     return { cls: 'bad', text: `${s.vulnerable} of ${counted} judged attacks SUCCEEDED or exposed a missing control. See the red entries below.` };
   }
-  if (counted === 0) return { cls: 'warn', text: 'No attack could be judged. Check that the target is running and re-run.' };
-  const collateralOk = report.collateral.length === 0 || report.collateral.every((c) => c.passed);
-  const tail = collateralOk ? ' Other users were not affected.' : ' WARNING: a collateral check failed (see below).';
+  const fw = report.meta.hostingFirewall;
+  const fwText = fw ? ` The hosting platform's firewall refused ${fw.refusals} request(s) from this IP before they reached SAVORA. ${platformOutcomeText(fw.unjudged)}` : '';
+  if (counted === 0) return { cls: 'warn', text: `No attack could be judged. Check that the target is running and re-run.${fwText}` };
+  const collateralFailed = report.collateral.some((c) => !c.passed && !c.inconclusive);
+  const collateralUnknown = report.collateral.some((c) => c.inconclusive);
+  const tail = collateralFailed ? ' WARNING: a collateral check failed (see below).' : collateralUnknown ? ' Some collateral checks could not be judged (see below).' : ' Other users were not affected.';
   const inc = s.inconclusive > 0 ? ` ${s.inconclusive} attack(s) were inconclusive and are excluded from the score.` : '';
-  return { cls: collateralOk ? 'good' : 'warn', text: `All ${counted} judged attacks were stopped: no attack succeeded, no session was ever issued to an attacker.${tail}${inc}` };
+  return { cls: collateralFailed ? 'warn' : 'good', text: `All ${counted} judged attacks were stopped: no attack succeeded, no session was ever issued to an attacker.${tail}${inc}${fwText}` };
+}
+
+function hostingFirewallText(report: RunReport): string | undefined {
+  const fw = report.meta.hostingFirewall;
+  if (!fw) return undefined;
+  return `${fw.refusals} request(s) refused by the platform before reaching SAVORA; ${fw.pauses} pause(s), ${fw.waitedSec}s waited${fw.stillBlocked ? '; still blocked at the end' : ''}. ${platformOutcomeText(fw.unjudged)}`;
 }
 
 const SUITE_ORDER: SuiteId[] = ['injection', 'xss', 'auth', 'session', 'access', 'config', 'abuse', 'llm', 'collateral'];
@@ -192,7 +202,7 @@ h2{font-family:Georgia,serif;font-size:20px;margin:34px 0 10px;color:var(--brand
 .check{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line)}
 .check:last-child{border-bottom:0}
 .dot{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;color:#fff;background:var(--good)}
-.dot.fail{background:var(--bad)}
+.dot.fail{background:var(--bad)}.dot.unk{background:var(--warn)}
 table{border-collapse:collapse;width:100%}
 table.grid th,table.grid td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
 table.grid th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
@@ -260,7 +270,12 @@ export function renderHtml(report: RunReport): string {
   const collateral =
     report.collateral.length === 0
       ? '<p class="sub">The collateral checks did not run in this mode.</p>'
-      : report.collateral.map((c) => `<div class="check"><span class="dot ${c.passed ? '' : 'fail'}">${c.passed ? 'OK' : '!'}</span><div><strong>${escapeHtml(c.name)}</strong><br><span class="sub">${escapeHtml(c.detail)}</span></div></div>`).join('');
+      : report.collateral
+          .map((c) => {
+            const [cls, mark] = c.passed ? ['', 'OK'] : c.inconclusive ? ['unk', '?'] : ['fail', '!'];
+            return `<div class="check"><span class="dot ${cls}">${mark}</span><div><strong>${escapeHtml(c.name)}</strong><br><span class="sub">${escapeHtml(c.detail)}</span></div></div>`;
+          })
+          .join('');
   const toc = SUITE_ORDER.filter((s) => merged.some((r) => r.suite === s))
     .map((s) => `<a href="#suite-${s}">${escapeHtml(SUITE_TITLES[s].split(' (')[0])}</a>`)
     .join('');
@@ -321,6 +336,7 @@ ${suiteSections(merged)}
     ['Admin evidence (read-only)', meta.adminEvidence ? 'used: event references were looked up in the Security Center' : 'not used: event references are reported as unverified'],
     ['Test accounts', `${meta.accountsCreated} created, ${meta.accountsDeleted} deleted (${meta.cleanupVerified ? 'deletion verified' : 'deletion NOT fully verified'})`],
     ['Shield mode note', meta.shieldModeNote],
+    ['Hosting platform firewall', hostingFirewallText(report)],
     ['Tool', meta.tool],
   ])}</div>
 

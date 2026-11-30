@@ -159,7 +159,7 @@ if exist "security\reports\latest.html" echo   Latest report : %ROOT%\security\r
 if exist "security\reports\latest.json" echo   JSON version  : %ROOT%\security\reports\latest.json
 echo   Reports folder: %ROOT%\security\reports
 echo.
-if "%RC%"=="0" echo   RESULT: no attack succeeded - the defences held and other users were not affected.
+if "%RC%"=="0" echo   RESULT: no attack succeeded - the defences held. If Vercel's firewall refused any requests, those attacks are INCONCLUSIVE in the report.
 if "%RC%"=="1" echo   RESULT: at least one attack was VULNERABLE - open the report for details.
 if not "%RC%"=="0" if not "%RC%"=="1" echo   RESULT: the simulator could not finish ^(exit code %RC%^) - see the messages above.
 goto :end
