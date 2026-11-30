@@ -85,7 +85,5 @@ export function jsonField<T extends z.ZodTypeAny>(schema: T) {
   }, schema);
 }
 
-/** Escape user input before using it inside a RegExp (prevents regex injection / ReDoS patterns). */
-export function escapeRegex(input: string): string {
-  return input.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+// One implementation (security/sanitize.ts), re-exported here for the routes that already import it from '@/lib/api'.
+export { escapeRegex } from '@/lib/security/sanitize';

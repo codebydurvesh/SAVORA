@@ -318,3 +318,12 @@ Settings become a collapsible "Plan settings" card at the top; the grid becomes 
 - [ ] `estimateCost` signature unchanged; `MealPlan` contract fields intact (+ documented additions); `meal.estimatedCost`/`totals.cost` are gross; `servings` = household portions; `nutrition` per person.
 - [ ] Seed creates the planner pool (idempotent) and an active + archived plan for the demo user.
 - [ ] `npx tsc --noEmit --incremental false`, `npx vitest run tests/features/meal-planner` and `npx eslint` on my files are clean; no test touches Groq or Atlas.
+
+## 10. Implementation notes (Phase C, overrides sections above where they differ)
+
+- Seed split per `00-integration.md`: `modules/recipes-pack.ts` (order 10, 69 planner-pool recipes from `data/plannerPool.ts`) and `modules/meal-planner.ts` (order 60, active + archived demo plans from `DEMO_PROFILE`). No exported `seedPlannerPool()`.
+- Objective retuned by the calibration test: N sub-weights kcal .35 / protein .35 (shortfall x1.3, overshoot x0.4) / carbs .15 / fat .15 with a quadratic + linear deviation; weights balanced N16 B30 C0.6 V3 O1 P2 D0.6 A2.5, savings N9 B60 C4, nutrition N26 B20 C0.2 (see `lib/config.ts`). The SA temperature `t0` is stored so the UI can draw the cooling curve.
+- Manual (`add-meal`, `custom`) meals are LOCKED by default; swapped meals are not. Locked meals are never replaced (409) until unlocked.
+- Pantry stock follows the C06 unit contract (`unitGrams`, g/ml/piece/bunch; bare `pack` ignored); `expiryDay` = UTC day index of `expiresAt`.
+- Cut: drag-and-drop, `/duplicate`, separate feasibility endpoint, `GET /active` (use `?status=active&limit=1`). Feasibility is returned by every generate/re-optimise response.
+- `pricing.ts` changes are additive only (`FALLBACK_PRICE_PER_100G`, `guessCategory`, `priceGrams`, `costBreakdownByCategory`); `estimateCost` behaviour is unchanged and FOUND's tests stay green.

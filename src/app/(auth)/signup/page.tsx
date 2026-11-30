@@ -6,14 +6,18 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { ApiClientError } from '@/lib/client/api';
+import Honeypot from '@/features/security/components/Honeypot';
+import PasswordStrength from '@/features/security/components/PasswordStrength';
+import ShieldNotice, { toAuthError, type AuthErrorInfo } from '@/features/security/components/ShieldNotice';
+import { evaluatePassword } from '@/lib/security/password-policy';
 
 /** Signup page: clean, minimal registration form. */
 export default function SignupPage() {
   const [formData, setFormData] = useState({ name: '', email: '', password: '', confirmPassword: '' });
+  const [website, setWebsite] = useState(''); // honeypot: real users never touch it
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<AuthErrorInfo | null>(null);
 
   const { register } = useAuth();
   const searchParams = useSearchParams();
@@ -22,28 +26,30 @@ export default function SignupPage() {
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    setError('');
+    setError(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError(null);
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+      setError({ message: 'Passwords do not match' });
       return;
     }
-    if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters');
+    const policy = evaluatePassword(formData.password, { name: formData.name, email: formData.email });
+    if (!policy.ok) {
+      setError({ message: policy.issues[0] ?? 'Choose a stronger password' });
       return;
     }
 
     setIsLoading(true);
     try {
-      await register(formData.name, formData.email, formData.password);
+      // confirmPassword is never sent: the server schema is strict
+      await register(formData.name, formData.email, formData.password, website ? { website } : undefined);
       // The (auth) layout notices the new session and redirects.
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Registration failed. Please try again.');
+      setError(toAuthError(err, 'Registration failed. Please try again.'));
       setIsLoading(false);
     }
   };
@@ -64,13 +70,10 @@ export default function SignupPage() {
           <p className="mt-2 text-savora-brown-500">Join SAVORA to start your culinary journey</p>
         </div>
 
-        {error && (
-          <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
-            {error}
-          </div>
-        )}
+        <ShieldNotice error={error} />
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="relative space-y-5" data-testid="signup-form">
+          <Honeypot value={website} onChange={setWebsite} />
           <div>
             <label htmlFor="name" className="label">
               Full name
@@ -80,6 +83,7 @@ export default function SignupPage() {
               <input
                 type="text"
                 id="name"
+                data-testid="signup-name"
                 name="name"
                 value={formData.name}
                 onChange={handleChange}
@@ -102,6 +106,7 @@ export default function SignupPage() {
               <input
                 type="email"
                 id="email"
+                data-testid="signup-email"
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
@@ -122,6 +127,8 @@ export default function SignupPage() {
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="password"
+                data-testid="signup-password"
+                maxLength={72}
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
@@ -139,7 +146,7 @@ export default function SignupPage() {
                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
               </button>
             </div>
-            <p className="mt-1.5 text-xs text-savora-brown-400">At least 8 characters.</p>
+            <PasswordStrength password={formData.password} name={formData.name} email={formData.email} />
           </div>
 
           <div>
@@ -151,6 +158,7 @@ export default function SignupPage() {
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="confirmPassword"
+                data-testid="signup-confirm-password"
                 name="confirmPassword"
                 value={formData.confirmPassword}
                 onChange={handleChange}
@@ -162,7 +170,7 @@ export default function SignupPage() {
             </div>
           </div>
 
-          <button type="submit" disabled={isLoading} className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" data-testid="signup-submit" disabled={isLoading} className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50">
             {isLoading ? 'Creating account...' : 'Create account'}
           </button>
         </form>

@@ -1,9 +1,12 @@
 import type { NextRequest } from 'next/server';
 import { connectDB } from '@/lib/db/connect';
 import { User } from '@/models/User';
+import { RefreshSession } from '@/models/RefreshSession';
 import type { SessionUser } from '@/lib/api/types';
+import { logSecurityEvent } from '@/lib/security/audit';
+import { getClientIp } from '@/lib/security/ip';
 import { ACCESS_COOKIE } from './constants';
-import { verifyAccessToken } from './tokens';
+import { inspectAccessToken } from './tokens';
 
 /** Access token from `Authorization: Bearer <token>` (tests / API clients) or the `savora_at` cookie. */
 export function extractAccessToken(req: NextRequest): string | null {
@@ -17,20 +20,43 @@ export function extractAccessToken(req: NextRequest): string | null {
 
 /**
  * Resolves the authenticated user for a request (or null).
- * The token must verify AND its `tv` must match the user's current tokenVersion (so password changes /
- * "log out everywhere" invalidate outstanding access tokens).
+ *  - the token must verify (HS256 pinned, issuer, audience, expiry)
+ *  - its `tv` must equal the user's current tokenVersion (password change / "log out everywhere" / token-reuse revoke it)
+ *  - when it carries a `sid`, that refresh family must not be revoked (single logout kills the access token at once)
+ *  - the role always comes from the database, never from the token
+ * A token with a bad signature / algorithm / claims (not a mere expiry) is logged as `jwt_forged`.
  */
 export async function getSessionUser(req: NextRequest): Promise<SessionUser | null> {
   const token = extractAccessToken(req);
   if (!token) return null;
 
-  const claims = await verifyAccessToken(token);
-  if (!claims || !/^[a-fA-F0-9]{24}$/.test(claims.sub)) return null;
+  const result = await inspectAccessToken(token);
+  if (!result.ok) {
+    if (result.reason === 'forged') {
+      void logSecurityEvent({
+        type: 'jwt_forged',
+        severity: 'high',
+        ip: getClientIp(req.headers),
+        path: new URL(req.url).pathname,
+        method: req.method,
+        userAgent: req.headers.get('user-agent') ?? undefined,
+        payload: token.slice(0, 120),
+        blocked: true,
+      });
+    }
+    return null;
+  }
+  const claims = result.claims;
+  if (!/^[a-fA-F0-9]{24}$/.test(claims.sub)) return null;
 
   await connectDB();
-  const user = await User.findById(claims.sub).select('name email role tokenVersion').lean();
+  const [user, session] = await Promise.all([
+    User.findById(claims.sub).select('name email role tokenVersion').lean(),
+    claims.sid ? RefreshSession.findOne({ familyId: claims.sid }).select('revokedAt user').lean() : Promise.resolve(null),
+  ]);
   if (!user) return null;
   if ((user.tokenVersion ?? 0) !== claims.tv) return null;
+  if (claims.sid && (!session || session.revokedAt || String(session.user) !== String(user._id))) return null;
 
   return {
     id: String(user._id),

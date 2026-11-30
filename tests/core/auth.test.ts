@@ -74,20 +74,27 @@ describe('POST /api/auth/register', () => {
     expect(res.status).toBe(400);
   });
 
-  it('does not let NoSQL operators through the email field', async () => {
+  it('does not let NoSQL operators through the email field (blocked by SAVORA Shield, nothing created)', async () => {
     const res = await callRoute(register, {
       method: 'POST',
       url: '/api/auth/register',
       body: { ...creds, email: { $ne: null } },
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
+    expect(res.json.message).toMatch(/Request blocked by SAVORA Shield \(ref EVT-[0-9A-Z]{8}\)/);
+    expect(res.headers.get('x-shield-ref')).toMatch(/^EVT-/);
+    expect(await User.countDocuments()).toBe(0);
   });
 });
 
 describe('POST /api/auth/login', () => {
   it('logs in with valid credentials and sets cookies', async () => {
     await registerAsha();
-    const res = await callRoute(login, { method: 'POST', url: '/api/auth/login', body: creds });
+    const res = await callRoute(login, {
+      method: 'POST',
+      url: '/api/auth/login',
+      body: { email: creds.email, password: creds.password }, // the login schema is strict: no extra keys
+    });
     expect(res.status).toBe(200);
     expect(res.json.data.user.email).toBe(creds.email);
     expect(res.cookies.savora_at).toBeTruthy();
@@ -121,14 +128,14 @@ describe('POST /api/auth/login', () => {
     expect(user?.security.failedLoginAttempts).toBe(1);
   });
 
-  it('rejects NoSQL-injection style payloads', async () => {
+  it('rejects NoSQL-injection style payloads (shield 403; the strict string schema would answer 400)', async () => {
     await registerAsha();
     const res = await callRoute(login, {
       method: 'POST',
       url: '/api/auth/login',
       body: { email: { $gt: '' }, password: { $gt: '' } },
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(403);
     expect(res.cookies.savora_at).toBeUndefined();
   });
 
@@ -171,7 +178,7 @@ describe('GET /api/auth/me', () => {
 });
 
 describe('POST /api/auth/refresh', () => {
-  it('rotates the refresh token: the old one stops working', async () => {
+  it('rotates the refresh token: every refresh issues a new one, a parallel request holding the old one is served without a new cookie', async () => {
     const reg = await registerAsha();
     const firstRt = reg.cookies.savora_rt;
 
@@ -187,13 +194,16 @@ describe('POST /api/auth/refresh', () => {
     expect(secondRt).toBeTruthy();
     expect(secondRt).not.toBe(firstRt);
 
-    // replaying the old token is rejected
-    const replay = await callRoute(refresh, {
+    // Two tabs refreshing at once: the loser still presents the OLD token inside the grace window. It gets an access
+    // token but NO new refresh cookie (the browser already holds the winner's), and nobody is signed out.
+    const parallel = await callRoute(refresh, {
       method: 'POST',
       url: '/api/auth/refresh',
       cookie: cookieHeader({ savora_rt: firstRt }),
     });
-    expect(replay.status).toBe(401);
+    expect(parallel.status).toBe(200);
+    expect(parallel.cookies.savora_at).toBeTruthy();
+    expect(parallel.cookies.savora_rt).toBeUndefined();
 
     // the new token still works
     const r2 = await callRoute(refresh, {
@@ -202,6 +212,30 @@ describe('POST /api/auth/refresh', () => {
       cookie: cookieHeader({ savora_rt: secondRt }),
     });
     expect(r2.status).toBe(200);
+  });
+
+  it('treats an old refresh token replayed after the grace window as theft: family revoked, every token dies', async () => {
+    process.env.REFRESH_GRACE_SEC = '0';
+    try {
+      const reg = await registerAsha();
+      const firstRt = reg.cookies.savora_rt;
+      const r1 = await callRoute(refresh, { method: 'POST', url: '/api/auth/refresh', cookie: cookieHeader({ savora_rt: firstRt }) });
+      expect(r1.status).toBe(200);
+
+      const replay = await callRoute(refresh, { method: 'POST', url: '/api/auth/refresh', cookie: cookieHeader({ savora_rt: firstRt }) });
+      expect(replay.status).toBe(401);
+      expect(replay.headers.getSetCookie().join(' ')).toMatch(/Max-Age=0/i);
+
+      // the legitimate new token is dead too (family revoked + tokenVersion bumped)
+      const after = await callRoute(refresh, { method: 'POST', url: '/api/auth/refresh', cookie: cookieHeader({ savora_rt: r1.cookies.savora_rt }) });
+      expect(after.status).toBe(401);
+      const meRes = await callRoute(me, { url: '/api/auth/me', cookie: cookieHeader({ savora_at: reg.cookies.savora_at }) });
+      expect(meRes.status).toBe(401);
+      const user = await User.findOne({ email: creds.email });
+      expect(user?.tokenVersion).toBe(1);
+    } finally {
+      delete process.env.REFRESH_GRACE_SEC;
+    }
   });
 
   it('a refreshed access token authenticates /me', async () => {

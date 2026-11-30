@@ -515,3 +515,13 @@ Stretch (each independent; all together about +600): S1 Cook-and-deduct (FIFO, `
 - [ ] All routes `auth:'required'`, zod-validated, rate-limited with a named key per route group (read, write, parse, predict, match, chef, analytics; `pantry:ai` inside `parseService`); AI routes export `maxDuration=60` and `runtime='nodejs'`.
 - [ ] Every page state exists (loading, empty, error, AI-unavailable) and works at mobile width.
 - [ ] `npx tsc --noEmit --incremental false` shows no errors in owned files; `npx eslint` is clean on owned files; `npx vitest run tests/features/pantry` passes without touching Groq or Atlas.
+
+## 10. As built (Phase C implementation notes; these override the text above where they differ)
+
+- Shipped: all Core plus S1 "I cooked this" (FIFO deduction: `lib/cook.ts`, `server/cookService.ts`, `POST /api/pantry/cook`, `CookModal`). Cut: S2 template chef, S3 merge-on-add, S4 AI coach. S5 cancelled (00-integration C03: F3 never writes `Recipe`).
+- Parse `meta.engine` is `'ai' | 'rules'` plus `aiRows`; extra `meta.fallbackReason`: `ai_unavailable | ai_rate_limited`. Second limiter `pantry:ai` 6/60 lives in `parseService` and degrades quietly.
+- Streak: an expired item nobody resolved counts as waste only after a 3-day grace (`GRACE_DAYS`), so a fresh expiry does not break the streak; no first activity means streak 0.
+- `aiJSON` is called with `cache:false` for the Leftover Chef (creative output); quick-add parse is cached 6 h. The injection guard runs only on the AI path (parse: AI fragment > 30 chars; chef: item names + notes in one string).
+- The model keeps its own copy of the unit and source enums (no feature import); `tests/features/pantry/model.test.ts` keeps them in sync with `data/constants.ts`.
+- Extra files not in the plan: `ResolveModal`, `CookModal`, `FreshnessBar` (also exports `TierBadge`, `CategoryIcon`).
+- Tests: 110 in 9 files under `tests/features/pantry/` (pure libs, API with mocked `@/lib/ai` and rate limiter, seed, model contract).

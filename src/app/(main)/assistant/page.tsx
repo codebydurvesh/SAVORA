@@ -1,16 +1,15 @@
-'use client';
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { Spinner } from '@/components/ui';
+import AssistantPage from '@/features/cooking-assistant/components/AssistantPage';
 
-import { MessageCircle } from 'lucide-react';
-import { ComingSoon } from '@/components/ui';
+export const metadata: Metadata = { title: 'Cooking Assistant | SAVORA' };
 
-/** PLACEHOLDER (CONV) - the assistant feature owner replaces this page. */
-export default function AssistantPage() {
+/** /assistant - standalone cooking chat. Public: guests get a login prompt, technique lookup and offline "Smart rules" answers. */
+export default function Page() {
   return (
-    <ComingSoon
-      title="Cooking Assistant"
-      description="A friendly kitchen companion for substitutions, timings, techniques and troubleshooting, by chat or voice."
-      icon={MessageCircle}
-      highlights={["Ask anything while you cook","Voice input for messy hands","Step-by-step cook mode for any recipe"]}
-    />
+    <Suspense fallback={<Spinner size="lg" className="py-24" label="Loading the assistant" />}>
+      <AssistantPage />
+    </Suspense>
   );
 }

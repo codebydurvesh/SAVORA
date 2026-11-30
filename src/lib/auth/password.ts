@@ -1,14 +1,18 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 
-/** bcryptjs cost: 12 in production, cheap in tests. */
-function rounds(): number {
-  if (process.env.BCRYPT_ROUNDS) return Math.max(4, Number(process.env.BCRYPT_ROUNDS) || 12);
+/** bcryptjs cost: `BCRYPT_COST` (or legacy `BCRYPT_ROUNDS`), default 12 in production and 4 in tests. */
+export function bcryptRounds(): number {
+  const raw = process.env.BCRYPT_COST ?? process.env.BCRYPT_ROUNDS;
+  if (raw) {
+    const n = Number(raw);
+    if (Number.isFinite(n)) return Math.min(15, Math.max(4, Math.round(n)));
+  }
   return process.env.NODE_ENV === 'test' ? 4 : 12;
 }
 
 export async function hashPassword(plain: string): Promise<string> {
-  return bcrypt.hash(plain, rounds());
+  return bcrypt.hash(plain, bcryptRounds());
 }
 
 export async function verifyPassword(plain: string, hash: string): Promise<boolean> {
@@ -21,10 +25,18 @@ export async function verifyPassword(plain: string, hash: string): Promise<boole
 
 let dummyHash: Promise<string> | null = null;
 
-/** Burn roughly the same time as a real comparison (used when the account does not exist). */
+/** A real bcrypt hash of a throw-away secret, computed once per instance with the SAME cost as real accounts. */
+export function getDummyHash(): Promise<string> {
+  dummyHash ??= hashPassword(`savora-timing-equalizer-${Math.random().toString(36).slice(2)}`);
+  return dummyHash;
+}
+
+/**
+ * Burn the same time as a real comparison (used when the account does not exist), so response time never reveals
+ * whether an e-mail is registered. Always performs exactly one bcrypt compare.
+ */
 export async function fakePasswordCheck(plain: string): Promise<void> {
-  dummyHash ??= hashPassword('savora-timing-equalizer');
-  await verifyPassword(plain, await dummyHash);
+  await verifyPassword(plain, await getDummyHash());
 }
 
 /** SHA-256 hex digest - used to store refresh tokens at rest. */

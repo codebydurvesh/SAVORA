@@ -19,6 +19,10 @@ export interface ApiHandlerOptions {
   auth?: 'none' | 'optional' | 'required' | 'admin';
   /** delegates to @/lib/security/rate-limit */
   rateLimit?: { key: string; limit: number; windowSec: number };
+  /** SAVORA Shield body/query inspection profile: 'standard' (default), 'strict' (auth endpoints) or 'off'. Feature routes keep the default. */
+  shield?: 'strict' | 'standard' | 'off';
+  /** override the body size cap (default comes from security/limits.ts) */
+  maxBodyBytes?: number;
 }
 
 export type ApiRouteFn<P> = (req: NextRequest, ctx: ApiContext<P>) => Promise<Response | unknown>;

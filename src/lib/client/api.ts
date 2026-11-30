@@ -30,6 +30,15 @@ export const UNAUTHORIZED_EVENT = 'savora:unauthorized';
 
 const NO_REFRESH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
 
+/**
+ * `savora_session=1` is a NON-httpOnly flag the server sets together with the auth cookies. Without it there is no session to
+ * refresh, so guests skip /auth/me and /auth/refresh entirely (otherwise every guest page load burned a 401 and the refresh
+ * rate limit). It carries no credential: the server still checks the real httpOnly cookies.
+ */
+export function hasSessionHint(): boolean {
+  return typeof document !== 'undefined' && /(?:^|;\s*)savora_session=1(?:;|$)/.test(document.cookie);
+}
+
 function buildUrl(path: string, query?: ApiFetchOptions['query']): string {
   let url = path.startsWith('/api/') || path === '/api' ? path : `/api${path.startsWith('/') ? '' : '/'}${path}`;
   if (query) {
@@ -97,7 +106,7 @@ async function request(path: string, opts: ApiFetchOptions, extraHeaders?: Recor
 
   let res = await doFetch();
   if (res.status === 401 && !NO_REFRESH_PATHS.includes(normalisedPath(path))) {
-    if (await refreshSession()) {
+    if (hasSessionHint() && (await refreshSession())) {
       res = await doFetch();
     } else if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));

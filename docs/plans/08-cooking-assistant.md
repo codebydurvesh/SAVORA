@@ -445,3 +445,17 @@ The dependency order is strict: S1 -> S2 -> S3 -> S4 -> S5. After each stage run
 - [ ] `GlobalAssistant` shows on `(main)` pages except `/cook/*` and `/assistant`, auto-attaches the recipe on `/recipes/<id>`, and opens from `RecipeDetailSlot` via the event.
 - [ ] `RecipeDetailSlot` shows Start Cook Mode and Ask the assistant; both work.
 - [ ] `npx vitest run tests/features/cooking-assistant` passes with no network; `tsc --noEmit` and eslint are clean for owned files.
+
+
+## 10. Implementation notes (Phase C, as built)
+
+Everything in sections 2-9 was built; deviations and additions:
+- **Glossary** has 43 terms (some use `guard` regexes so everyday words such as "reduce the heat" or "the rest of the batter" are not highlighted).
+- **Storage answers** use `findFood()` + `getShelfLifeDays()` directly; the catalogue is not indexed into BM25 (the base index is glossary + doneness + substitutions, small enough for the browser).
+- **Extra files:** `lib/{adapt,sessions,audioGuard,quickPrompts}.ts`, `hooks/{useCookPrefs,useCookVoice}.ts`, `components/{GlobalPanel,TechniqueLookup}.tsx`, `app/(main)/cook/[id]/{loading,error}.tsx`.
+- **Rules answers** append internal links as `[label](/path)`; `SafeText` renders only single-slash internal links.
+- **`GET /api/assistant/sessions`** accepts `expand=latest` (also returns the newest session with messages) and `scope=general`.
+- **Seed module** builds its two demo conversations with the real rules engine (honest "Smart rules" replies for the demo profile).
+- **Cut:** keyboard-help overlay, Web Worker ticker (timestamp timers + `visibilitychange` catch-up are enough).
+- **Cook interaction:** on finishing cook mode a logged-in user fires `POST /api/recommendations/interactions` (`type:'cook', source:'cook_mode'`) over HTTP, fire-and-forget (integration conflict C14).
+- **Tests:** vitest has no jsdom, so UI is covered by server-render smoke tests (`ui-smoke.test.ts`) plus pure-logic and API tests.

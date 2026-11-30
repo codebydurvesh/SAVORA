@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apiHandler, ok, parseQuery } from '@/lib/api';
+import { ApiError, apiHandler, ok, parseQuery } from '@/lib/api';
 import { runSeedModules } from '@/lib/seed/runner';
 import { coreSeedModule } from '@/lib/seed/modules/core';
 
@@ -15,6 +15,8 @@ const querySchema = z.object({ force: z.enum(['true', 'false']).optional() });
  */
 export const POST = apiHandler(
   async (req) => {
+    // Production hardening: the route does not exist unless explicitly enabled (ALLOW_SEED_ROUTE=true), even for admins.
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SEED_ROUTE !== 'true') throw new ApiError(404, 'Not found');
     const { force } = parseQuery(req, querySchema);
     const logs: string[] = [];
     const results = await runSeedModules([coreSeedModule], { force: force === 'true', log: (m) => logs.push(m) });

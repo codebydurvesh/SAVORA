@@ -14,10 +14,17 @@ export interface IPlannedMeal {
   recipe?: Types.ObjectId;
   /** Free-text meal when no recipe is attached ("Leftover dal + rice"). */
   customTitle?: string;
+  /** HOUSEHOLD portions for this meal = householdSize x portion (ingredient factor = servings / recipe.servings). */
   servings: number;
-  /** INR for `servings` servings. */
+  /** GROSS list-price INR for `servings` servings (never pantry-adjusted). */
   estimatedCost: number;
+  /** PER PERSON for one portion = recipe.perServing x portion. */
   nutrition: Nutrients;
+  /** per-person portion multiplier (0.5-2). */
+  portion?: number;
+  /** locked meals are kept by "re-optimise". */
+  locked?: boolean;
+  source?: 'optimizer' | 'ai' | 'manual' | 'swap';
 }
 
 export interface IPlanDay {
@@ -25,7 +32,42 @@ export interface IPlanDay {
   date: Date;
   /** 0-6, counted from `weekStart`. */
   dayIndex: number;
+  /** a light fasting day (Fasting 5:2 mode) */
+  fasting?: boolean;
   meals: IPlannedMeal[];
+}
+
+export interface IPlanSettings {
+  householdSize: number;
+  slots: MealSlot[];
+  priority: 'savings' | 'balanced' | 'nutrition';
+  usePantry: boolean;
+  fastDays: number[];
+  constraints: { dietType: string; allergens: string[]; dislikes: string[]; maxCookMinutes?: number };
+  mode: 'optimizer' | 'ai';
+  theme?: string;
+}
+
+export interface IPlanOptimizer {
+  seed: number;
+  seedNonce: number;
+  engine: 'ai' | 'rules';
+  model?: string;
+  algorithm: string;
+  iterations: number;
+  restarts: number;
+  accepted: number;
+  elapsedMs: number;
+  truncated: boolean;
+  initialJ: number;
+  finalJ: number;
+  /** <= 60 best-J samples */
+  trace: number[];
+  /** initial SA temperature */
+  t0?: number;
+  components: { before: Record<string, number>; after: Record<string, number> };
+  aiRationale?: string;
+  aiTips?: string[];
 }
 
 /** A weekly meal plan. Owned by the meal-planner feature. */
@@ -38,9 +80,15 @@ export interface IMealPlan {
   budget: { weekly: number; currency: 'INR' };
   targets: { calories: number; protein: number; carbs: number; fat: number };
   days: IPlanDay[];
-  totals: { cost: number; nutrition: Nutrients };
+  /**
+   * `cost` = GROSS weekly household list price (sum of meal costs); `nutrition` = PER PERSON DAILY AVERAGE.
+   * `netCost` / `pantrySavings` are a snapshot as of `pantryAsOf` (the API recomputes them on every read).
+   */
+  totals: { cost: number; nutrition: Nutrients; netCost?: number; pantrySavings?: number; pantryAsOf?: Date };
   generatedBy: MealPlanGenerator;
   status: MealPlanStatus;
+  settings?: IPlanSettings;
+  optimizer?: IPlanOptimizer;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -69,11 +117,15 @@ const plannedMealSchema = new Schema<IPlannedMeal>({
   servings: { type: Number, default: 1, min: 0 },
   estimatedCost: { type: Number, default: 0, min: 0 },
   nutrition: { type: nutrientsSchema, default: () => ({}) },
+  portion: { type: Number, default: 1, min: 0, max: 4 },
+  locked: { type: Boolean, default: false },
+  source: { type: String, enum: ['optimizer', 'ai', 'manual', 'swap'], default: 'manual' },
 });
 
 const planDaySchema = new Schema<IPlanDay>({
   date: { type: Date, required: true },
   dayIndex: { type: Number, required: true, min: 0, max: 6 },
+  fasting: { type: Boolean, default: false },
   meals: { type: [plannedMealSchema], default: [] },
 });
 
@@ -97,14 +149,63 @@ const mealPlanSchema = new Schema<IMealPlan>(
     totals: {
       cost: { type: Number, default: 0, min: 0 },
       nutrition: { type: nutrientsSchema, default: () => ({}) },
+      netCost: { type: Number, min: 0 },
+      pantrySavings: { type: Number, min: 0 },
+      pantryAsOf: { type: Date },
     },
     generatedBy: { type: String, enum: MEAL_PLAN_GENERATORS, default: 'manual' },
     status: { type: String, enum: MEAL_PLAN_STATUSES, default: 'draft' },
+    settings: {
+      type: new Schema(
+        {
+          householdSize: { type: Number, default: 1, min: 1, max: 12 },
+          slots: { type: [String], enum: MEAL_SLOTS, default: ['breakfast', 'lunch', 'dinner'] },
+          priority: { type: String, enum: ['savings', 'balanced', 'nutrition'], default: 'balanced' },
+          usePantry: { type: Boolean, default: true },
+          fastDays: { type: [Number], default: [] },
+          constraints: {
+            dietType: { type: String, default: 'none' },
+            allergens: { type: [String], default: [] },
+            dislikes: { type: [String], default: [] },
+            maxCookMinutes: { type: Number },
+          },
+          mode: { type: String, enum: ['optimizer', 'ai'], default: 'optimizer' },
+          theme: { type: String, maxlength: 80 },
+        },
+        { _id: false }
+      ),
+    },
+    optimizer: {
+      type: new Schema(
+        {
+          seed: Number,
+          seedNonce: { type: Number, default: 0 },
+          engine: { type: String, enum: ['ai', 'rules'], default: 'rules' },
+          model: String,
+          algorithm: String,
+          iterations: Number,
+          restarts: Number,
+          accepted: Number,
+          elapsedMs: Number,
+          truncated: { type: Boolean, default: false },
+          initialJ: Number,
+          finalJ: Number,
+          trace: { type: [Number], default: [] },
+          t0: Number,
+          components: { type: Schema.Types.Mixed },
+          aiRationale: { type: String, maxlength: 600 },
+          aiTips: { type: [String], default: [] },
+        },
+        { _id: false }
+      ),
+    },
   },
   { timestamps: true }
 );
 
 mealPlanSchema.index({ user: 1, weekStart: -1 });
 mealPlanSchema.index({ user: 1, status: 1, updatedAt: -1 });
+// At most ONE active plan per user (activation also demotes the others first, so it never relies on this alone).
+mealPlanSchema.index({ user: 1 }, { unique: true, partialFilterExpression: { status: 'active' }, name: 'one_active_plan_per_user' });
 
 export const MealPlan = (models.MealPlan as Model<IMealPlan>) || model<IMealPlan>('MealPlan', mealPlanSchema);

@@ -4,13 +4,15 @@ import { Recipe } from '@/models/Recipe';
 
 export const runtime = 'nodejs';
 
-const commentSchema = z.object({
-  text: z
-    .string({ required_error: 'Comment text is required' })
-    .trim()
-    .min(1, 'Comment text is required')
-    .max(500, 'Comment cannot exceed 500 characters'),
-});
+const commentSchema = z
+  .object({
+    text: z
+      .string({ required_error: 'Comment text is required' })
+      .trim()
+      .min(1, 'Comment text is required')
+      .max(500, 'Comment cannot exceed 500 characters'),
+  })
+  .strict();
 
 /** POST /api/recipes/:id/comment */
 export const POST = apiHandler<{ id: string }>(

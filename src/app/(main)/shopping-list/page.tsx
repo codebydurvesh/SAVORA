@@ -1,16 +1,15 @@
-'use client';
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import ListSkeleton from '@/features/shopping-list/components/ListSkeleton';
+import ShoppingListPage from '@/features/shopping-list/components/ShoppingListPage';
 
-import { ListChecks } from 'lucide-react';
-import { ComingSoon } from '@/components/ui';
+export const metadata: Metadata = { title: 'Shopping List' };
 
-/** PLACEHOLDER (CONV) - the shopping-list feature owner replaces this page. */
-export default function ShoppingListPage() {
+/** `/shopping-list?list=<id>`. The Suspense boundary is required because the page reads `useSearchParams`. */
+export default function Page() {
   return (
-    <ComingSoon
-      title="Shopping List"
-      description="Turn a meal plan or a set of recipes into a smart shopping list, grouped by aisle and aware of your pantry."
-      icon={ListChecks}
-      highlights={["One tap from plan to list","Items already in your pantry are skipped","Estimated cost in rupees"]}
-    />
+    <Suspense fallback={<ListSkeleton />}>
+      <ShoppingListPage />
+    </Suspense>
   );
 }

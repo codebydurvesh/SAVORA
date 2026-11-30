@@ -93,10 +93,24 @@ describe('apiHandler', () => {
     expect((await callRoute(admin, { cookie: boss.cookie })).status).toBe(200);
   });
 
-  it('exposes request context (ip, requestId)', async () => {
+  it('exposes request context (ip, requestId) and never trusts a client-supplied X-Forwarded-For', async () => {
     const handler = apiHandler(async (_req, ctx) => ({ ip: ctx.ip, hasId: ctx.requestId.length > 10 }));
-    const res = await callRoute(handler, { headers: { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' } });
-    expect(res.json.data).toEqual({ ip: '203.0.113.9', hasId: true });
+    const headers = { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' };
+    const previous = process.env.TRUSTED_PROXY_HOPS;
+    try {
+      // no trusted proxy (local dev / tests): the header is ignored, so nobody can pick their own rate-limit bucket
+      process.env.TRUSTED_PROXY_HOPS = '0';
+      expect((await callRoute(handler, { headers })).json.data).toEqual({ ip: '127.0.0.1', hasId: true });
+      // one trusted proxy (Vercel): the entry that proxy appended (rightmost)
+      process.env.TRUSTED_PROXY_HOPS = '1';
+      expect((await callRoute(handler, { headers })).json.data).toEqual({ ip: '10.0.0.1', hasId: true });
+      // two trusted hops
+      process.env.TRUSTED_PROXY_HOPS = '2';
+      expect((await callRoute(handler, { headers })).json.data).toEqual({ ip: '203.0.113.9', hasId: true });
+    } finally {
+      if (previous === undefined) delete process.env.TRUSTED_PROXY_HOPS;
+      else process.env.TRUSTED_PROXY_HOPS = previous;
+    }
   });
 });
 

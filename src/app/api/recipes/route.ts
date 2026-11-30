@@ -18,6 +18,7 @@ import {
 } from '@/lib/constants';
 import { deleteImage, uploadImage } from '@/lib/cloudinary';
 import { enrichRecipe } from '@/lib/food';
+import { assertSafeImage } from '@/lib/security/upload';
 import { Recipe } from '@/models/Recipe';
 
 export const runtime = 'nodejs';
@@ -116,13 +117,16 @@ const createRecipeSchema = z.object({
 
 /** POST /api/recipes - multipart/form-data with an `image` file. */
 export const POST = apiHandler(
-  async (req, { user }) => {
+  async (req, { user, ip }) => {
     const form = await readFormData(req);
 
     const file = form.get('image');
     if (!(file instanceof File) || file.size === 0) {
       throw new ApiError(400, 'Please upload a recipe image', { image: ['Recipe image is required'] });
     }
+
+    // polyglot / embedded-code scan (the Cloudinary helper below checks type, size and magic bytes)
+    await assertSafeImage(file, { ip, path: '/api/recipes', userId: user!.id, userAgent: req.headers.get('user-agent') ?? undefined });
 
     const fields: Record<string, unknown> = {};
     for (const [key, value] of form.entries()) {

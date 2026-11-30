@@ -1,16 +1,24 @@
-'use client';
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import { Spinner } from '@/components/ui';
+import DiscoverClient from '@/features/recommendations/components/DiscoverClient';
 
-import { Compass } from 'lucide-react';
-import { ComingSoon } from '@/components/ui';
+export const metadata: Metadata = {
+  title: 'Discover',
+  description: 'Recipe picks tuned to your taste, your pantry and your mood, with an AI Chef that invents new dishes.',
+};
 
-/** PLACEHOLDER (CONV) - the discover feature owner replaces this page. */
+/** /discover is public (guests see trending); AI features and personalisation unlock after login. */
 export default function DiscoverPage() {
   return (
-    <ComingSoon
-      title="Discover (AI)"
-      description="Recipe picks tuned to your taste, your diet and what is already in your kitchen. Smart discovery is on its way."
-      icon={Compass}
-      highlights={["Personalised recommendations from your dietary profile","Mood, time and budget filters","Always falls back to smart rules when AI is unavailable"]}
-    />
+    <Suspense
+      fallback={
+        <div className="flex justify-center py-24">
+          <Spinner size="lg" />
+        </div>
+      }
+    >
+      <DiscoverClient />
+    </Suspense>
   );
 }

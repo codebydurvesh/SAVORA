@@ -1,7 +1,10 @@
 import type { NextResponse } from 'next/server';
 import { User, type IUser, type IUserProfile } from '@/models/User';
+import { RefreshSession } from '@/models/RefreshSession';
+import { setDeviceCookie, trustDevice } from '@/lib/security/device';
 import type { AuthUser, UserProfile } from '@/types/user';
 import { setAuthCookies } from './cookies';
+import { refreshTtlSec } from './constants';
 import { sha256Hex } from './password';
 import { signAccessToken, signRefreshToken } from './tokens';
 
@@ -52,17 +55,55 @@ export function toAuthUser(user: {
   };
 }
 
+
+export interface IssueSessionContext {
+  ip?: string;
+  userAgent?: string;
+  /** the `savora_did` cookie the browser sent (reused when it is already trusted for this user) */
+  deviceToken?: string | null;
+  /** set false to skip registering the browser as a trusted device */
+  trustDevice?: boolean;
+}
+
+const MAX_SESSIONS_PER_USER = 10;
+
 /**
- * Issues a fresh access + refresh token pair for `user`, stores the SHA-256 of the refresh token on the
- * user (rotation: the previous refresh token stops working) and sets both cookies on `res`.
+ * Starts a NEW session (a fresh refresh-token family) for `user` and sets the cookies on `res`:
+ *  - access token (15 min, carries the family id as `sid`) + refresh token (7 d, carries `fam`)
+ *  - `RefreshSession` stores only the SHA-256 of the refresh token; `User.refreshTokenHash` mirrors the newest hash
+ *  - the browser becomes a trusted device (`savora_did`) so smart lockout recognises the owner later
+ * Each login gets its own family, so signing in on a phone never signs out the laptop and session fixation is impossible.
  */
-export async function issueSession(user: UserLike, res: NextResponse): Promise<void> {
+export async function issueSession(user: UserLike, res: NextResponse, ctx: IssueSessionContext = {}): Promise<void> {
   const sub = String(user._id);
   const tv = user.tokenVersion ?? 0;
-  const [access, refresh] = await Promise.all([
-    signAccessToken({ sub, role: user.role, tv }),
-    signRefreshToken({ sub, tv }),
+  const familyId = crypto.randomUUID();
+  const [refresh, access] = await Promise.all([
+    signRefreshToken({ sub, tv, fam: familyId }),
+    signAccessToken({ sub, role: user.role, tv, sid: familyId }),
   ]);
-  await User.updateOne({ _id: user._id }, { $set: { refreshTokenHash: sha256Hex(refresh) } });
+
+  const now = new Date();
+  const hash = sha256Hex(refresh);
+  await RefreshSession.create({
+    user: user._id,
+    familyId,
+    currentHash: hash,
+    rotatedAt: now,
+    lastUsedAt: now,
+    ip: ctx.ip,
+    userAgent: ctx.userAgent?.slice(0, 200),
+    expireAt: new Date(now.getTime() + refreshTtlSec() * 1000),
+  });
+  await User.updateOne({ _id: user._id }, { $set: { refreshTokenHash: hash } });
+
+  const stale = await RefreshSession.find({ user: user._id }).sort({ createdAt: -1 }).skip(MAX_SESSIONS_PER_USER).select('_id').lean();
+  if (stale.length) await RefreshSession.deleteMany({ _id: { $in: stale.map((s) => s._id) } });
+
   setAuthCookies(res, { access, refresh });
+
+  if (ctx.trustDevice !== false) {
+    const device = await trustDevice(sub, { ip: ctx.ip, userAgent: ctx.userAgent, existingToken: ctx.deviceToken });
+    setDeviceCookie(res, device.token);
+  }
 }

@@ -6,14 +6,16 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { ApiClientError } from '@/lib/client/api';
+import Honeypot from '@/features/security/components/Honeypot';
+import ShieldNotice, { toAuthError, type AuthErrorInfo } from '@/features/security/components/ShieldNotice';
 
 /** Login page: clean, minimal login form. After signing in the (auth) layout redirects to `?next=` (or home). */
 export default function LoginPage() {
   const [formData, setFormData] = useState({ email: '', password: '' });
+  const [website, setWebsite] = useState(''); // honeypot: real users never touch it
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<AuthErrorInfo | null>(null);
 
   const { login } = useAuth();
   const searchParams = useSearchParams();
@@ -22,18 +24,18 @@ export default function LoginPage() {
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    setError('');
+    setError(null);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    setError('');
+    setError(null);
     try {
-      await login(formData.email, formData.password);
+      await login(formData.email, formData.password, website ? { website } : undefined);
       // The (auth) layout notices the new session and redirects.
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Login failed. Please try again.');
+      setError(toAuthError(err, 'Login failed. Please try again.'));
       setIsLoading(false);
     }
   };
@@ -54,13 +56,10 @@ export default function LoginPage() {
           <p className="mt-2 text-savora-brown-500">Sign in to your account to continue</p>
         </div>
 
-        {error && (
-          <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
-            {error}
-          </div>
-        )}
+        <ShieldNotice error={error} />
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="relative space-y-5" data-testid="login-form">
+          <Honeypot value={website} onChange={setWebsite} />
           <div>
             <label htmlFor="email" className="label">
               Email address
@@ -70,6 +69,7 @@ export default function LoginPage() {
               <input
                 type="email"
                 id="email"
+                data-testid="login-email"
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
@@ -90,6 +90,8 @@ export default function LoginPage() {
               <input
                 type={showPassword ? 'text' : 'password'}
                 id="password"
+                data-testid="login-password"
+                maxLength={128}
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
@@ -109,7 +111,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <button type="submit" disabled={isLoading} className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="submit" data-testid="login-submit" disabled={isLoading} className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50">
             {isLoading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>

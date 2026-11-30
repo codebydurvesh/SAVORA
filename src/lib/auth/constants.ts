@@ -1,6 +1,8 @@
 /** Edge-safe constants (imported by middleware). */
 export const ACCESS_COOKIE = 'savora_at';
 export const REFRESH_COOKIE = 'savora_rt';
+/** Non-httpOnly flag cookie (value '1') meaning 'a session probably exists'; lets the browser skip /me + /refresh for guests. */
+export const SESSION_HINT_COOKIE = 'savora_session';
 
 const UNITS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86_400, w: 604_800 };
 

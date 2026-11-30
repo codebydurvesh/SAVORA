@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ApiClientError, UNAUTHORIZED_EVENT, apiFetch } from '@/lib/client/api';
+import { ApiClientError, UNAUTHORIZED_EVENT, apiFetch, hasSessionHint } from '@/lib/client/api';
 import type { AuthUser } from '@/types/user';
 
 interface AuthContextValue {
@@ -43,11 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // Check the session on mount.
+  // Check the session on mount - but only when the session hint cookie says one may exist (guests make no API call at all).
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      await refreshUser();
+      if (hasSessionHint()) await refreshUser();
       if (!cancelled) setLoading(false);
     })();
     return () => {

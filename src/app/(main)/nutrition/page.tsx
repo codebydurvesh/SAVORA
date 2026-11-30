@@ -1,16 +1,18 @@
-'use client';
+import type { Metadata } from 'next';
+import NutritionApp from '@/features/nutrition/components/NutritionApp';
 
-import { Apple } from 'lucide-react';
-import { ComingSoon } from '@/components/ui';
+export const metadata: Metadata = {
+  title: 'Nutrition | SAVORA',
+  description: 'Analyse recipes, get a Nutri-Score, calculate your daily targets and track your food log.',
+};
 
-/** PLACEHOLDER (CONV) - the nutrition feature owner replaces this page. */
-export default function NutritionPage() {
-  return (
-    <ComingSoon
-      title="Nutrition"
-      description="Calories, macros and micronutrients for every recipe and meal, measured against your daily goals."
-      icon={Apple}
-      highlights={["Per-serving nutrition for every recipe","Daily log with goal tracking","Charts for your weekly trends"]}
-    />
-  );
+type SearchParams = Record<string, string | string[] | undefined>;
+
+const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
+
+/** /nutrition is public (guest-capable): the Log tab, saving targets and the AI buttons ask for a login inside the page. */
+export default async function NutritionPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const sp = await searchParams;
+  const recipe = first(sp.recipe);
+  return <NutritionApp initialTab={first(sp.tab)} initialRecipeId={recipe && /^[a-fA-F0-9]{24}$/.test(recipe) ? recipe : undefined} />;
 }

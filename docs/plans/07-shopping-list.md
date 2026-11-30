@@ -376,3 +376,13 @@ Run `npx tsc --noEmit --incremental false`, `npx vitest run tests/features/shopp
 - [ ] `RecipeDetailSlot` with servings stepper, target-list selector, logged-out state.
 - [ ] Loading, empty, error, AI-unavailable and mobile layouts on the page; keyboard-accessible; `aria-live` totals.
 - [ ] Seed module idempotent, demo lists visible; `npx vitest run tests/features/shopping-list` and `tsc` clean for owned files.
+
+## 10. Implementation status (Phase C, F7)
+
+Built to this plan (P0 + P1 + the insights part of P2). Where `docs/plans/00-integration.md` differs, the integration doc won:
+- Aisle order is the food library's `AISLES` array (no private order table); `getFoodById` from `@/lib/food` is used instead of a local map.
+- Pantry stock follows contract C06 (`unitGrams`, g/ml/piece/bunch, `pack` without grams = "owned, amount unknown" + warning, expired never counted, foodId first).
+- Move-to-pantry writes the pantry feature's full field set (`originalQuantity`, `unitGrams`, `shelfLifeDays`, `expirySource:'predicted'`, `source:'shopping_list'`, `expiresAt` = 23:59:59.999 IST) and is claim-then-insert (versioned `findOneAndUpdate` + `arrayFilters`), so sequential and concurrent double calls cannot duplicate.
+- `generate` is not `.strict()`; meal plans use `meal.servings / recipe.servings` (repeats summed, custom meals skipped, `meal.estimatedCost` never read).
+- Added beyond the plan: `GET /api/shopping-lists/insights` (estimate accuracy MAPE + EWMA calibration, "your usual items"), `InsightsCard`, `ListHeader`, `ListSkeleton`.
+- CUT (not built): `regenerate`/reconcile route, AI line resolver / AI store disambiguation (second AI call), offline check-off queue.

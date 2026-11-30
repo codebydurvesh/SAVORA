@@ -1,16 +1,16 @@
-'use client';
+import type { Metadata } from 'next';
+import { Suspense } from 'react';
+import SubstitutionsPage from '@/features/substitutions/components/SubstitutionsPage';
 
-import { Repeat } from 'lucide-react';
-import { ComingSoon } from '@/components/ui';
+export const metadata: Metadata = {
+  title: 'Ingredient Substitution | SAVORA',
+  description: 'Find safe, ranked ingredient swaps and transform any recipe to be vegan, gluten-free, dairy-free, nut-free or lighter.',
+};
 
-/** PLACEHOLDER (CONV) - the substitutions feature owner replaces this page. */
-export default function SubstitutionsPage() {
+export default function Page() {
   return (
-    <ComingSoon
-      title="Ingredient Substitutions"
-      description="Out of an ingredient? Find the best swap with the right ratio and notes, for allergies, diets or just an empty shelf."
-      icon={Repeat}
-      highlights={["Ratio-aware swaps for any ingredient","Allergy and diet friendly alternatives","Save a vegan or gluten-free variant of any recipe"]}
-    />
+    <Suspense fallback={<div className="mx-auto max-w-6xl px-4 py-16 text-center text-savora-brown-400">Loading substitutions...</div>}>
+      <SubstitutionsPage />
+    </Suspense>
   );
 }

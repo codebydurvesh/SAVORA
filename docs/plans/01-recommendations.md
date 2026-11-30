@@ -103,7 +103,7 @@ Both free-text LLM routes (`mood`, `chef`) call `scorePromptInjection` on inputs
 None. Everything is in-house on the ARCH §1 install list (`swr`, `recharts`, `framer-motion`, `lucide-react`, `zod`).
 
 ### 2.7 Seed module `src/lib/seed/modules/recommendations.ts`
-Exports `name = 'recommendations'`, `order = 200`, `run(ctx)`, and a default `{ name, order, run }`. It reads the DB and env itself and uses `ctx` only for an optional `ctx.log?.()`; otherwise it falls back to `console.log`.
+Real `SeedModule` (default export, `order = 30` per docs/plans/00-integration.md, summary string returned). Uses `ctx.users.demo` (skips cleanly when null) and `ctx.log`; reads recipes from the DB.
 - **12 persona cooks** with fixed ObjectIds (`5eed0000…0001`..`0c`; no User docs).
   - Archetypes are predicates over inferred features, so they survive catalogue changes: Spice Lover, Pasta & Cheese, Bowls & Greens, Sweet Tooth, Breakfast Club, Protein Grill, Plant-Powered, Mediterranean, Quick Bites, Comfort Classics, Sip & Snack, Explorer.
   - Each persona gets about 8-12 recipes (70% from its cluster, 1-2 outliers, 1 dismiss), turned into views, likes (60%), saves (25%) and cooks (15%).
@@ -143,13 +143,13 @@ v_d = L2-normalise( fieldWeight(t) · tf · idf )          cos(a,b) = Σ_{t∈a�
 ```
 
 ### A2 Interaction affinity (`signals.ts`) — O(E)
-Per (user, recipe), with explicit exponential decay (half-life 21 d):
+Per (user, recipe), with explicit exponential decay (half-life 30 d; implemented value, the first draft said 21):
 ```
-typeW = { view: 0.5 (max 3 views → cap 1.5), like: 3, save: 4, cook: 5, dismiss: -4 }
+typeW = { view: 0.5 (summed views capped at 0.9, so views alone never qualify as a positive), like: 3, save: 4, cook: 5, dismiss: -4 }
 a(u,i) = clamp( Σ_e typeW[e.type] · 0.5^(ageDays_e / 21), -5, 5 )
 ```
 Explicit sources are merged without double counting. `Recipe.likes` and `User.favorites` become pseudo-events (like=3, save=4, age 14 d) **only if** no `RecipeInteraction` of that type exists for the pair.
-- Positive history H⁺ = {a >= 1.5}. CF uses only a >= 2.
+- Positive history H⁺ = {a >= 1}; CF uses the same threshold. (A like keeps qualifying for ~47 days; the first draft's 1.5 / 2 made a 12-day-old like invisible to CF.)
 - Hard exclusions in For-You (not Pantry mode): dismissed within 30 d, cooked within 14 d, authored by the user, already in H⁺.
 
 ### A3 Taste vector — Rocchio relevance feedback — O(|H|·L)
@@ -161,7 +161,7 @@ content(c) = max(0, cos(p, v_c) − 0.5 · cos(n, v_c))
 Explanation inputs: the seed item `argmax_{j∈H⁺} a_j·cos(v_j,v_c)`, and the top-2 shared terms `argmax_t p_t·v_c,t`.
 
 ### A4 Item-item collaborative filtering (`collaborative.ts`) — O(Σ_{j∈H} Σ_{u∈U_j} k_u)
-The item × user matrix is built once per model: `Recipe.likes` + `User.favorites` (limit 2000 users) + `RecipeInteraction` (positive types, last 90 d, limit 20k). Cell weight = `a(u,i)` for a >= 2. IUF (Breese et al. 1998): user u contributes `1/ln(2 + k_u)` where k_u is the number of items u has.
+The item × user matrix is built once per model: `Recipe.likes` + `User.favorites` (limit 2000 users) + `RecipeInteraction` (positive types, last 90 d, limit 20k). Cell weight = `a(u,i)` for a >= 1. IUF (Breese et al. 1998): user u contributes `1/ln(2 + k_u)` where k_u is the number of items u has.
 ```
 sim(i,j) = [ Σ_u iuf_u·w_ui·w_uj / (‖w_i‖·‖w_j‖) ] · ( |U_i∩U_j| / (|U_i∩U_j| + 2) )      // cosine × shrinkage β=2 (kills 1-user coincidences)
 cf(c) = Σ_{j∈H⁺} a_j · sim(j,c) / Σ_{j∈H⁺} a_j           // rows sim(j,·) computed lazily per history item; no N×N matrix
@@ -193,7 +193,7 @@ Applied to **every** path whenever a user is known:
 
 ### A8 Score fusion (`fusion.ts`)
 Components: `content, cf, popularity, pantry, explore`.
-1. **Robust scaling** for the unbounded components (cf, popularity): `s = min(1, x / max(q90(x>0), ε))`. content, pantry and explore are already in [0,1].
+1. **Robust scaling** for content, cf and popularity: `s = min(1, x / max(q90(x>0), floor))` with floors 0.25 / 0.08 / 0.15 (so one weak signal never looks like a 1.0). pantry and explore are already in [0,1].
 2. Mode presets `(content, cf, pop, pantry, explore | MMR λ)`:
    - balanced `.32 .25 .13 .22 .08 | .75`
    - pantry `.15 .10 .05 .65 .05 | .85`
@@ -364,7 +364,7 @@ Client rules:
 **Unit (pure, `now` injected):**
 - `text`: tokenise/stem; ingredient-noise stripping ("2 large ripe bananas" → banana).
 - `tfidf`: idf formula on a 3-doc corpus; cos(identical)=1, cos(orthogonal)=0, symmetry; field weights alter ranking.
-- `signals`: exact half-life (21 d → 0.5×); view cap; dismiss negative; clamp ±5; explicit like/favorite not double-counted with a same-type interaction; gravity strictly decreasing with age; explore monotone in n_i.
+- `signals`: exact half-life (30 d → 0.5×); view cap; dismiss negative; clamp ±5; explicit like/favorite not double-counted with a same-type interaction; gravity strictly decreasing with age; explore monotone in n_i.
 - `collaborative`: hand-computed 3-user example gives the expected sim; shrinkage lowers a 1-user overlap; IUF down-weights a prolific liker; recs exclude history; seed item correct.
 - `pantryMatch`: coverage fraction; staples ignored; expiring ×; empty pantry → all 0.
 - `constraints`: peanut allergy drops peanut-butter recipes; vegan drops chicken; vegetarian keeps paneer; dislike token match; counts in `filtered`. Use only unambiguous foods (peanut, milk, chicken) because F6 may tune internals.
@@ -442,3 +442,14 @@ Steps:
 - [ ] Injection attempts in mood/chef text return 400 and are logged via `logSecurityEvent`. Every LLM route is `auth:'required'`, has a `rateLimit`, `maxDuration = 60` and `runtime = 'nodejs'`, and reports `meta.engine`.
 - [ ] No npm packages added; no shared files edited; the Requests list in §2.8 is delivered to the orchestrator.
 - [ ] `npx tsc --noEmit --incremental false` has no errors in my files; `npx vitest run tests/features/recommendations` is green without Groq or Atlas; `npx eslint` on my files is clean. P0+P1 total ≈ 3,000 LOC (P2 only if under budget).
+
+
+## 10. Implementation notes (post-build deviations from this plan)
+- Seed order is **30** (integration doc), no persona User docs, demo storyline limited to constraint-passing picks (vegetarian / peanut-free / mushroom-free) plus one `beef tacos` dismiss.
+- **Intolerances are soft** (score x0.6 + caution chip, never dropped, not in `meta.filtered`); allergens, `dietType` and dislikes are hard (C05).
+- Thresholds / half-life changed to 1.0 / 30 d (see 3 A2, A4) after testing showed the draft values hid week-old likes from CF.
+- Feed back-fill: when almost everything was already liked / cooked (tiny catalogues), For-you tops up to 6 items with those favourites ("A favourite worth cooking again").
+- Mood exclusions are kept as typed ("nuts") and expanded to ingredient words at ranking time; `exclude` therefore stays within the 6-item schema cap.
+- `cook` events share a 6 h dedupe bucket across sources (`detail`, `cook_mode`), so the slot button and F8's cook-mode finish count once (C14).
+- Offline `evaluate` + `GET /api/recommendations/evaluate` + "Taste DNA" (`GET /taste`, recharts radar) + batched AI explanations all shipped (P2).
+- SWR keys wait for `useAuth().loading`; auth-only tabs never fetch for guests (no 401 refresh churn).

@@ -1,17 +1,21 @@
 import type { NextRequest } from 'next/server';
 import { connectDB } from '@/lib/db/connect';
 import { getSessionUser } from '@/lib/auth/session';
+import { logSecurityEvent } from '@/lib/security/audit';
+import { getClientIp as resolveClientIp } from '@/lib/security/ip';
 import { checkRateLimit } from '@/lib/security/rate-limit';
+import { shieldGuard } from '@/lib/security/shield';
 import { ApiError } from './errors';
 import { fail, ok } from './responses';
 import { flattenZodError } from './validation';
 import type { ApiContext, ApiHandlerOptions, ApiRouteFn } from './types';
 
-/** Best-effort client IP (works behind Vercel / proxies). */
-export function getClientIp(req: NextRequest): string {
-  const fwd = req.headers.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
-  return req.headers.get('x-real-ip')?.trim() || '127.0.0.1';
+/**
+ * Client IP for rate limiting and audit. NEVER the first `X-Forwarded-For` hop (the client controls it): see
+ * `@/lib/security/ip` (local dev ignores the header, Vercel trusts exactly one proxy hop).
+ */
+export function getClientIp(req: Pick<NextRequest, 'headers'>): string {
+  return resolveClientIp(req.headers);
 }
 
 interface ErrorLike {
@@ -23,9 +27,14 @@ interface ErrorLike {
   keyValue?: Record<string, unknown>;
 }
 
+function withHeaders(res: Response, headers?: Record<string, string>): Response {
+  if (headers) for (const [k, v] of Object.entries(headers)) res.headers.set(k, v);
+  return res;
+}
+
 /** Map any thrown value to the `{ success: false, message, errors? }` envelope. */
 export function errorToResponse(err: unknown, requestId?: string): Response {
-  if (err instanceof ApiError) return fail(err.status, err.message, err.errors);
+  if (err instanceof ApiError) return withHeaders(fail(err.status, err.message, err.errors), err.headers);
 
   const e = (err ?? {}) as ErrorLike;
 
@@ -48,17 +57,19 @@ export function errorToResponse(err: unknown, requestId?: string): Response {
   // duplicate key
   if (e.code === 11000) return fail(409, 'Duplicate field value entered');
 
+  // Never leak internals: log server-side, answer generically with the request id so support can find the log line.
   console.error(`[api] unhandled error${requestId ? ` (request ${requestId})` : ''}:`, err);
   return fail(500, 'Internal server error');
 }
 
 /**
  * Wraps a Next.js route handler:
- *  - connects to MongoDB, resolves the session (when auth != 'none') and enforces auth / role
- *  - runs the (SEC-owned) rate limiter
+ *  - connects to MongoDB, runs the SAVORA Shield body/query inspection (`shieldGuard`: bounded read, WAF, pollution guard)
+ *  - resolves the session (when auth != 'none') and enforces auth / role
+ *  - runs the (SEC-owned) rate limiter; denial -> 429 + `Retry-After` + `errors._retryAfterSec`
  *  - non-Response return values are wrapped as `{ success: true, data }`; a returned Response is passed
  *    through AS-IS (never read or buffered, so streaming responses work)
- *  - thrown ApiError / ZodError / Mongoose errors are mapped to the failure envelope
+ *  - thrown ApiError / ZodError / Mongoose errors are mapped to the failure envelope; anything else is a generic 500
  */
 export function apiHandler<P = Record<string, string>>(fn: ApiRouteFn<P>, opts: ApiHandlerOptions = {}) {
   const auth = opts.auth ?? 'none';
@@ -69,6 +80,8 @@ export function apiHandler<P = Record<string, string>>(fn: ApiRouteFn<P>, opts: 
       await connectDB();
 
       const ip = getClientIp(req);
+      await shieldGuard(req, { ip, requestId, profile: opts.shield ?? 'standard', maxBodyBytes: opts.maxBodyBytes });
+
       let user: ApiContext<P>['user'] = null;
 
       if (auth !== 'none') {
@@ -84,8 +97,20 @@ export function apiHandler<P = Record<string, string>>(fn: ApiRouteFn<P>, opts: 
       if (opts.rateLimit) {
         const rl = await checkRateLimit(opts.rateLimit, { ip, userId: user?.id });
         if (!rl.allowed) {
-          const res = fail(429, 'Too many requests. Please try again later.');
-          if (rl.retryAfterSec) res.headers.set('Retry-After', String(rl.retryAfterSec));
+          const retry = rl.retryAfterSec ?? 1;
+          void logSecurityEvent({
+            type: 'rate_limited',
+            severity: 'low',
+            ip,
+            path: new URL(req.url).pathname,
+            method: req.method,
+            userId: user?.id,
+            blocked: true,
+            requestId,
+            details: { rule: opts.rateLimit.key, retryAfterSec: retry },
+          });
+          const res = fail(429, 'Too many requests. Please try again later.', { _retryAfterSec: [String(retry)] });
+          res.headers.set('Retry-After', String(retry));
           return res;
         }
       }
