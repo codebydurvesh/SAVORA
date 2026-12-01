@@ -1,5 +1,5 @@
 import { ApiError, apiHandler, ok } from '@/lib/api';
-import { fakePasswordCheck, issueSession, toAuthUser, verifyPassword } from '@/lib/auth';
+import { BLOCKED_MESSAGE, fakePasswordCheck, issueSession, toAuthUser, verifyPassword } from '@/lib/auth';
 import { parseAuthBody } from '@/lib/auth/parse';
 import { loginSchema } from '@/lib/auth/schemas';
 import { logSecurityEvent } from '@/lib/security/audit';
@@ -31,6 +31,8 @@ function tooMany(retryAfterSec: number): ApiError {
  *  4. smart lockout check: (IP, account) pair, IP stuffing budget, trusted-device exemption
  *  5. exactly ONE bcrypt compare, against a dummy hash when the account does not exist (constant-time, no enumeration)
  *  6. failure -> record + progressive lock; success -> clear THIS pair only, new refresh family, trusted device cookie
+ *  7. an account blocked by an administrator is refused with 403 only AFTER the password matched, so the blocked state
+ *     is never an enumeration oracle (a wrong password still gets the generic 401), and it creates no session
  */
 export const POST = apiHandler(
   async (req, { ip, requestId }) => {
@@ -91,6 +93,11 @@ export const POST = apiHandler(
         await logSecurityEvent({ ...base, type: 'distributed_attack', severity: 'high', email, blocked: false });
       }
       throw new ApiError(401, INVALID_CREDENTIALS);
+    }
+
+    if (user.blocked === true) {
+      await logSecurityEvent({ ...base, type: 'login_failed', severity: 'low', email, userId: String(user._id), blocked: false, details: { reason: 'account_blocked' } });
+      throw new ApiError(403, BLOCKED_MESSAGE);
     }
 
     await recordLoginSuccess(lockCtx);

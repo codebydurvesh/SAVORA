@@ -4,6 +4,9 @@ export const REFRESH_COOKIE = 'savora_rt';
 /** Non-httpOnly flag cookie (value '1') meaning 'a session probably exists'; lets the browser skip /me + /refresh for guests. */
 export const SESSION_HINT_COOKIE = 'savora_session';
 
+/** Shown by login / refresh when an administrator blocked the account. */
+export const BLOCKED_MESSAGE = 'This account has been blocked. Contact an administrator.';
+
 const UNITS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86_400, w: 604_800 };
 
 /** "15m" -> 900, "7d" -> 604800, "3600" -> 3600. Falls back to `fallbackSec` for junk input. */

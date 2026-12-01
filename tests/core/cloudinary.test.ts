@@ -15,7 +15,7 @@ vi.mock('cloudinary', () => ({
 }));
 
 import { ApiError } from '@/lib/api';
-import { MAX_IMAGE_BYTES, deleteImage, uploadImage, validateImageFile } from '@/lib/cloudinary';
+import { MAX_IMAGE_BYTES, deleteImage, slugifyPublicIdHint, uploadImage, validateImageFile } from '@/lib/cloudinary';
 import { makeImageFile } from '../helpers';
 
 const JPEG_BYTES = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46]);
@@ -80,6 +80,65 @@ describe('uploadImage / deleteImage', () => {
     expect(result).toEqual({ url: 'https://res.cloudinary.com/demo/image/upload/v1/savora/abc.png', publicId: 'savora/abc' });
     expect(end).toHaveBeenCalledWith(expect.any(Buffer));
     expect(uploadStream.mock.calls[0][0]).toMatchObject({ folder: 'savora', resource_type: 'image' });
+  });
+
+  describe('publicIdHint', () => {
+    function captureUpload() {
+      uploadStream.mockImplementation((opts: { folder: string; public_id?: string }, cb: (e: unknown, r: unknown) => void) => ({
+        end: () =>
+          cb(null, { secure_url: 'https://res.cloudinary.com/demo/x.png', public_id: `${opts.folder}/${opts.public_id ?? 'generated'}` }),
+      }));
+    }
+
+    it('gives the upload a readable id: <slug of the hint>-<4 random hex chars> inside the folder', async () => {
+      captureUpload();
+      const result = await uploadImage(makeImageFile(), { folder: 'savora/recipes', publicIdHint: 'Butter Chicken' });
+      const sent = uploadStream.mock.calls[0][0];
+      expect(sent).toMatchObject({ folder: 'savora/recipes', overwrite: false, resource_type: 'image' });
+      expect(sent.public_id).toMatch(/^butter-chicken-[0-9a-f]{4}$/);
+      expect(result.publicId).toBe(`savora/recipes/${sent.public_id}`);
+    });
+
+    it('uses a fresh random suffix each time', async () => {
+      captureUpload();
+      const ids = new Set<string>();
+      for (let i = 0; i < 12; i++) {
+        uploadStream.mockClear();
+        await uploadImage(makeImageFile(), { publicIdHint: 'Dal' });
+        ids.add(uploadStream.mock.calls[0][0].public_id);
+      }
+      expect(ids.size).toBeGreaterThan(8);
+    });
+
+    it('keeps the old behaviour without a hint (Cloudinary picks the id)', async () => {
+      captureUpload();
+      await uploadImage(makeImageFile());
+      expect(uploadStream.mock.calls[0][0]).not.toHaveProperty('public_id');
+      expect(uploadStream.mock.calls[0][0]).not.toHaveProperty('overwrite');
+      uploadStream.mockClear();
+      await uploadImage(makeImageFile(), { publicIdHint: '   ' });
+      expect(uploadStream.mock.calls[0][0]).not.toHaveProperty('public_id');
+    });
+
+    it.each([
+      ['Butter Chicken!', 'butter-chicken'],
+      ['  Crème Brûlée  ', 'creme-brulee'],
+      ['../../etc/passwd', 'etc-passwd'],
+      ['a/b\\c.png', 'a-b-c-png'],
+      ['%2e%2e/secret', '2e-2e-secret'],
+      ['日本語のレシピ', 'image'],
+      ['***', 'image'],
+      ['x'.repeat(100), 'x'.repeat(40)],
+    ])('slugifies %j to %j (no path segments, dots or odd characters survive)', (hint, slug) => {
+      expect(slugifyPublicIdHint(hint)).toBe(slug);
+    });
+
+    it('a path-traversal title can never leave the folder or add an extension', async () => {
+      captureUpload();
+      await uploadImage(makeImageFile(), { folder: 'savora/recipes', publicIdHint: '../../admin/../x.php' });
+      const id = uploadStream.mock.calls[0][0].public_id as string;
+      expect(id).toMatch(/^[a-z0-9-]+$/);
+    });
   });
 
   it('never calls Cloudinary for an invalid file', async () => {

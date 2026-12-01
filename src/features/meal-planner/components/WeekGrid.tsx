@@ -75,7 +75,7 @@ function MealCell({ meal, day, slot, actions }: { meal?: MealView; day: DayView;
       className={cn('group flex min-h-[92px] flex-col justify-between rounded-xl border bg-white p-2 shadow-sm transition-shadow hover:shadow-soft', meal.locked ? 'border-savora-green-300 ring-1 ring-savora-green-200' : 'border-savora-beige-200')}
     >
       <div className="flex gap-2">
-        <SmartImage src={meal.recipe.image?.url} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+        <SmartImage src={meal.recipe.image?.url} alt={meal.recipe.title} className="h-11 w-11 shrink-0 rounded-lg object-cover" />
         <div className="min-w-0">
           <Link href={`/recipes/${meal.recipe._id}`} className="line-clamp-2 text-[13px] font-medium leading-tight text-savora-brown-800 hover:text-savora-green-700">
             {meal.recipe.title}

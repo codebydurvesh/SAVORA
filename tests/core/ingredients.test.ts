@@ -22,6 +22,7 @@ import { POST as seedRecipes } from '@/app/api/recipes/seed/route';
 import { POST as seedAll } from '@/app/api/seed/route';
 import { uploadImage } from '@/lib/cloudinary';
 import { Ingredient } from '@/models/Ingredient';
+import { SecurityEvent } from '@/models/SecurityEvent';
 import { callRoute, createTestUser, makeImageFile, setupTestDB } from '../helpers';
 
 setupTestDB();
@@ -140,6 +141,52 @@ describe('POST /api/ingredients (admin only)', () => {
     });
     expect(dup.status).toBe(400);
     expect(dup.json.message).toBe('Ingredient already exists');
+  });
+});
+
+/** multipart bodies skip the body WAF, so the route itself must keep markup out of the catalogue (stored XSS). */
+describe('POST /api/ingredients: markup is rejected (stored XSS through multipart)', () => {
+  const base = { name: 'Basil', category: 'Vegetables', unit: 'bunch', pricePerUnit: '20', imageUrl: 'https://images.pexels.com/photos/2/basil.jpeg' };
+
+  it.each([
+    ['name: img onerror', { name: '<img src=x onerror=alert(1)>' }, 'name'],
+    ['name: entity-encoded script', { name: '&lt;script&gt;alert(1)&lt;/script&gt;' }, 'name'],
+    ['description: script', { description: "<script>alert('XSS')</script>" }, 'description'],
+    ['description: svg onload', { description: 'fresh <svg/onload=alert(1)>' }, 'description'],
+    ['unit: tag', { unit: '<b>kg</b>' }, 'unit'],
+  ])('rejects %s with 400 and stores nothing', async (_label, override, field) => {
+    const { cookie } = await createTestUser({ role: 'admin' });
+    const res = await callRoute(createIngredient, { method: 'POST', cookie, formData: ingredientForm({ ...base, ...override }) });
+    expect(res.status).toBe(400);
+    expect(res.json.success).toBe(false);
+    expect(res.json.errors[field]).toContain('HTML or script content is not allowed here');
+    expect(uploadImage).not.toHaveBeenCalled();
+    expect(await Ingredient.countDocuments()).toBe(0);
+  });
+
+  it('records the attempt as an xss security event', async () => {
+    const { cookie } = await createTestUser({ role: 'admin' });
+    const res = await callRoute(createIngredient, {
+      method: 'POST',
+      cookie,
+      formData: ingredientForm({ ...base, name: '<img src=x onerror=alert(1)>' }),
+    });
+    expect(res.status).toBe(400);
+    const events = await SecurityEvent.find({ type: 'xss' }).lean();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ blocked: true, path: '/api/ingredients', payload: '<img src=x onerror=alert(1)>' });
+    expect(events[0].details).toMatchObject({ layer: 'validation', fields: ['name'] });
+  });
+
+  it('still accepts ordinary names and descriptions with quotes, ampersands and percent signs', async () => {
+    const { cookie } = await createTestUser({ role: 'admin' });
+    const res = await callRoute(createIngredient, {
+      method: 'POST',
+      cookie,
+      formData: ingredientForm({ ...base, name: `Tom & Jerry's "Hot" Sauce 5%`, description: 'Keep < 5C & use within 3 days > open' }),
+    });
+    expect(res.status).toBe(201);
+    expect(res.json.data.ingredient).toMatchObject({ name: `Tom & Jerry's "Hot" Sauce 5%`, description: 'Keep < 5C & use within 3 days > open' });
   });
 });
 

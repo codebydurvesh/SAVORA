@@ -36,10 +36,18 @@ const PROTECTED_PAGES = [
   '/dietary',
   '/meal-planner',
   '/security',
+  '/admin',
 ];
 
+/** Pages only administrators may open (a subset of PROTECTED_PAGES). The `/api/admin/**` routes gate themselves via `apiHandler`. */
+const ADMIN_PAGES = ['/security', '/admin'];
+
+function matchesPage(pathname: string, pages: string[]): boolean {
+  return pages.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 function isProtected(pathname: string): boolean {
-  return PROTECTED_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  return matchesPage(pathname, PROTECTED_PAGES);
 }
 
 /** Paths that skip WAF / CSRF / size checks: the block sink itself and browser CSP reports (they legitimately contain code). */
@@ -215,9 +223,9 @@ export async function middleware(req: NextRequest) {
       url.searchParams.set('next', `${pathname}${search}`);
       return applySecurityHeaders(NextResponse.redirect(url), { nonce, https, pathname });
     }
-    // /security is admin only. A verified access token with another role is turned away here; a request that only
-    // has a live refresh cookie passes (its access token merely expired) and the page's AdminGate + the admin APIs decide.
-    if ((pathname === '/security' || pathname.startsWith('/security/')) && session.access && session.role !== 'admin') {
+    // /security and /admin are admin only. A verified access token with another role is turned away here; a request that
+    // only has a live refresh cookie passes (its access token merely expired) and the page's AdminGate + the admin APIs decide.
+    if (matchesPage(pathname, ADMIN_PAGES) && session.access && session.role !== 'admin') {
       const url = req.nextUrl.clone();
       url.pathname = '/';
       url.search = '';
@@ -229,5 +237,6 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|favicon.svg).*)'],
+  // `images/` = static files from public/images (recipe / ingredient art): nothing to shield, no cookies to check.
+  matcher: ['/((?!_next/static|_next/image|images/|favicon.ico|favicon.svg).*)'],
 };

@@ -23,6 +23,7 @@ export function extractAccessToken(req: NextRequest): string | null {
  *  - the token must verify (HS256 pinned, issuer, audience, expiry)
  *  - its `tv` must equal the user's current tokenVersion (password change / "log out everywhere" / token-reuse revoke it)
  *  - when it carries a `sid`, that refresh family must not be revoked (single logout kills the access token at once)
+ *  - a blocked account (admin action) never resolves, even with a token that is otherwise valid
  *  - the role always comes from the database, never from the token
  * A token with a bad signature / algorithm / claims (not a mere expiry) is logged as `jwt_forged`.
  */
@@ -51,10 +52,12 @@ export async function getSessionUser(req: NextRequest): Promise<SessionUser | nu
 
   await connectDB();
   const [user, session] = await Promise.all([
-    User.findById(claims.sub).select('name email role tokenVersion').lean(),
+    User.findById(claims.sub).select('name email role tokenVersion blocked').lean(),
     claims.sid ? RefreshSession.findOne({ familyId: claims.sid }).select('revokedAt user').lean() : Promise.resolve(null),
   ]);
   if (!user) return null;
+  // an administrator blocked this account: every access token dies at once, whatever its remaining lifetime
+  if (user.blocked === true) return null;
   if ((user.tokenVersion ?? 0) !== claims.tv) return null;
   if (claims.sid && (!session || session.revokedAt || String(session.user) !== String(user._id))) return null;
 

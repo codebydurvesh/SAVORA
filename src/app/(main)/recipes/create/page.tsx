@@ -182,7 +182,7 @@ export default function CreateRecipePage() {
             <div className="relative">
               {imagePreview ? (
                 <div className="relative">
-                  <img src={imagePreview} alt="Preview" className="h-64 w-full rounded-xl object-cover" />
+                  <img src={imagePreview} alt={formData.title.trim() ? `Preview of the photo for ${formData.title.trim()}` : 'Preview of the selected recipe photo'} className="h-64 w-full rounded-xl object-cover" />
                   <button
                     type="button"
                     onClick={() => {

@@ -41,6 +41,14 @@ export interface IUser {
   /** SHA-256 of the current refresh token (select: false) */
   refreshTokenHash?: string;
   tokenVersion: number;
+  /**
+   * Set by an administrator. Separate from `security.lockUntil` (the temporary brute-force lockout): a blocked account
+   * cannot sign in, refresh or use an old access token until it is unblocked. Legacy documents have no field = not
+   * blocked, so queries use `{ blocked: { $ne: true } }` instead of `{ blocked: false }`.
+   */
+  blocked: boolean;
+  blockedAt?: Date;
+  blockedBy?: Types.ObjectId;
   security: IUserSecurity;
   profile: IUserProfile;
   createdAt: Date;
@@ -84,6 +92,9 @@ const userSchema = new Schema<IUser>(
     role: { type: String, enum: USER_ROLES, default: 'user' },
     refreshTokenHash: { type: String, select: false },
     tokenVersion: { type: Number, default: 0 },
+    blocked: { type: Boolean, default: false },
+    blockedAt: { type: Date },
+    blockedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     security: {
       failedLoginAttempts: { type: Number, default: 0 },
       lockUntil: { type: Date },

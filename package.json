@@ -12,9 +12,13 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed": "tsx scripts/seed.ts",
+    "seed:images": "tsx scripts/sync-images.ts",
     "attack:sim": "tsx security/attack-simulator/index.ts",
     "attack:sim:api": "tsx security/attack-simulator/index.ts --mode=api",
     "attack:sim:visual": "tsx security/attack-simulator/index.ts --mode=visual",
+    "attack:xss": "tsx security/attack-simulator/index.ts --only=xss",
+    "attack:xss:api": "tsx security/attack-simulator/index.ts --only=xss --mode=api",
+    "attack:xss:visual": "tsx security/attack-simulator/index.ts --only=xss --mode=visual",
     "pw:install": "playwright install chromium",
     "test:e2e": "playwright test"
   },

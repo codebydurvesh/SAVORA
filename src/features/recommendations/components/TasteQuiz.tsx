@@ -60,7 +60,7 @@ export default function TasteQuiz({ items, onDone }: { items: RecItem[]; onDone:
                 on ? 'ring-savora-green-500' : 'ring-transparent hover:ring-savora-beige-300'
               )}
             >
-              <SmartImage src={recipe.image.url} alt="" className="h-24 w-full object-cover sm:h-28" />
+              <SmartImage src={recipe.image.url} alt={recipe.title} className="h-24 w-full object-cover sm:h-28" />
               <span className="block truncate bg-white px-2 py-1.5 text-xs font-medium text-savora-brown-700">{recipe.title}</span>
               {on && (
                 <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-savora-green-500 text-white">

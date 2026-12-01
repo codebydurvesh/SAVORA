@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { middleware } from '@/middleware';
+import { config, middleware } from '@/middleware';
 import { signAccessToken, signRefreshToken } from '@/lib/auth/tokens';
 
 function req(path: string, cookie?: string) {
@@ -8,7 +8,7 @@ function req(path: string, cookie?: string) {
 }
 
 describe('middleware page protection', () => {
-  it.each(['/account', '/favorites', '/recipes/create', '/pantry', '/shopping-list', '/dietary', '/security', '/meal-planner'])(
+  it.each(['/account', '/favorites', '/recipes/create', '/pantry', '/shopping-list', '/dietary', '/security', '/admin', '/meal-planner'])(
     'redirects anonymous visitors of %s to /login?next=',
     async (path) => {
       const res = await middleware(req(path));
@@ -59,5 +59,25 @@ describe('middleware page protection', () => {
   it('also sets the headers on redirects', async () => {
     const res = await middleware(req('/account'));
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('gates the admin panel sub-paths too, but never the /api/admin routes (apiHandler does that)', async () => {
+    expect((await middleware(req('/admin/anything'))).status).toBe(307);
+    expect((await middleware(req('/administrator'))).headers.get('location')).toBeNull(); // not a sub-path of /admin
+    expect((await middleware(req('/api/admin/overview'))).headers.get('location')).toBeNull();
+  });
+});
+
+describe('middleware matcher', () => {
+  // Next compiles the matcher with path-to-regexp; for this negative-lookahead shape a plain RegExp behaves the same.
+  const matches = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
+
+  it('skips static assets, including the local /images files, and still covers every page and API route', () => {
+    for (const path of ['/_next/static/chunks/a.js', '/_next/image', '/favicon.ico', '/favicon.svg', '/images/recipes/dal.jpg', '/images/x.webp']) {
+      expect(matches(path), path).toBe(false);
+    }
+    for (const path of ['/', '/admin', '/security', '/api/admin/users', '/api/recipes', '/imagesx', '/recipes/images/x.jpg']) {
+      expect(matches(path), path).toBe(true);
+    }
   });
 });

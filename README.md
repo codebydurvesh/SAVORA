@@ -62,6 +62,7 @@ Documentation for examiners and viva preparation:
 | F7 | **Smart shopping list** | `/shopping-list` | Unit-dimension graph, aggregation, pantry subtraction, min-cost pack cover (covering-knapsack DP), Dice-bigram store matching, aisle order | AI only for "Did you forget?" suggestions. Generation is fully deterministic. Fallback: about 20 forward-chaining rules |
 | F8 | **Cooking assistant** | `/cook/[id]`, `/assistant`, floating chat | Timer extraction, Aho-Corasick glossary highlighter, voice intent parser, BM25 retrieval, token-budget context packing, prompt-leak canary | Streamed Groq chat grounded in the recipe, step and user profile, plus Whisper speech-to-text. Fallback: a local rules engine (BM25 plus regex intents) |
 | S | **Security** | `/security` (admin), `simulate-attack.bat` | Edge WAF, nonce CSP, smart lockout, refresh-token rotation with reuse detection, attack simulator | An optional AI incident digest (rule-based fallback); prompt-injection guard in front of every AI feature |
+| A | **Admin panel** | `/admin` (admin only) | Overview totals (users, recipes, categories, community posts), user management (view, block, delete), recipe management (add, edit, delete with images), shopping-cart analytics (popular items, add / purchase / remove trends, cart value). Blocking is enforced on login, token refresh and every request; every `/api/admin/**` route re-checks the admin role | No AI. See [`docs/ADMIN.md`](docs/ADMIN.md) |
 
 ---
 
@@ -228,14 +229,17 @@ The seed is idempotent. `npm run seed -- --force` rewrites seeded content and re
 | `npm run build` / `npm start` | Production build and server |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | vitest, whole suite (about 2,500 tests) |
+| `npm test` | vitest, whole suite (about 2,900 tests) |
 | `npm run test:watch` | vitest in watch mode |
 | `npm run test:e2e` | Playwright end-to-end suite in `tests/e2e/` (needs `npm run build` and a seeded database) |
 | `npm run seed` | Seed the database (`-- --force` to overwrite seeded content) |
 | `npm run attack:sim` | Attack simulator: browser demo, then API attacks |
 | `npm run attack:sim:visual` / `attack:sim:api` | Browser demo only / API attacks only |
+| `npm run attack:xss` | Only the six cross-site-scripting attacks (`:visual` / `:api` for one mode). Walk-through: [`docs/XSS-DEMO.md`](docs/XSS-DEMO.md) |
+| `npm run seed:images` | Dry run: shows which seeded recipes / ingredients still point at old image URLs. `-- --apply` rewrites only `image.url` (prices, stock, likes and users are untouched) |
 | `npm run pw:install` | Install the Playwright Chromium browser |
 | `simulate-attack.bat` | Windows launcher: starts the dev server if needed, runs the simulator, opens the report |
+| `simulate-xss.bat` | Same launcher, limited to the XSS attack (`simulate-xss.bat visual` or `api`) |
 
 ---
 
@@ -262,6 +266,16 @@ path traversal, the CVE-2025-29927 bypass header, prompt injection and more. Vis
 page in a visible browser. It proves that other users were not affected, deletes its test accounts and writes
 `security/reports/latest.html`. It only targets localhost unless you explicitly allow-list a host. Details:
 [`security/attack-simulator/README.md`](security/attack-simulator/README.md) and [`docs/SECURITY.md`](docs/SECURITY.md).
+
+**Cross-site scripting (the single-attack demo).** `simulate-xss.bat visual` (or `npm run attack:xss`) runs just the six
+XSS attacks: reflected, stored through sign-up and comments, obfuscated payloads, an escaping proof and second-order XSS in
+the Security Center. The defence layers (edge WAF, request inspection, input validation, React escaping, nonce CSP) and how to
+demo them are in [`docs/XSS-DEMO.md`](docs/XSS-DEMO.md).
+
+**Images.** Every seeded recipe and store ingredient has its own photo stored in `public/images/recipes/` and
+`public/images/ingredients/`, named after the item (`chicken-tikka-masala.jpg`, `tomatoes.jpg`) and shown with its name as
+`alt` text. If a database was seeded before this change, run `npm run seed:images` (dry run) and then
+`npm run seed:images -- --apply` once to point it at the local files.
 
 ---
 

@@ -3,13 +3,17 @@ import type { SeedIngredient } from '../types';
 /**
  * Store ingredient catalogue (Shopping page + Cart).
  * Ported verbatim from the old backend/src/controllers/ingredientController.js (seedIngredients).
+ *
+ * Photos are local files named after the ingredient: `public/images/ingredients/<name-slug>.jpg` (lowercase, hyphens),
+ * served as `/images/ingredients/<name-slug>.jpg`. tests/core/ingredient-images.test.ts checks that every entry points at
+ * an existing JPEG whose file name matches its ingredient name.
  */
 export const ingredientSeedData: SeedIngredient[] = [
   // VEGETABLES (10 items)
   {
     name: "Tomatoes",
     image: {
-      url: "https://images.pexels.com/photos/1327838/pexels-photo-1327838.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/tomatoes.jpg",
     },
     category: "Vegetables",
     unit: "kg",
@@ -20,7 +24,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Onions",
     image: {
-      url: "https://images.pexels.com/photos/4197447/pexels-photo-4197447.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/onions.jpg",
     },
     category: "Vegetables",
     unit: "kg",
@@ -31,7 +35,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Spinach",
     image: {
-      url: "https://images.pexels.com/photos/2325843/pexels-photo-2325843.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/spinach.jpg",
     },
     category: "Vegetables",
     unit: "bunch",
@@ -42,7 +46,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Garlic",
     image: {
-      url: "https://media.istockphoto.com/id/531644839/photo/garlic.jpg?s=612x612&w=0&k=20&c=a5wogZyHd1tLmaYp9nldmjP0-MUL2KU68zS-LOqyMC0=",
+      url: "/images/ingredients/garlic.jpg",
     },
     category: "Vegetables",
     unit: "100g",
@@ -53,7 +57,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Bell Peppers",
     image: {
-      url: "https://images.pexels.com/photos/594137/pexels-photo-594137.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/bell-peppers.jpg",
     },
     category: "Vegetables",
     unit: "kg",
@@ -64,7 +68,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Carrots",
     image: {
-      url: "https://images.pexels.com/photos/143133/pexels-photo-143133.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/carrots.jpg",
     },
     category: "Vegetables",
     unit: "kg",
@@ -75,7 +79,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Potatoes",
     image: {
-      url: "https://images.pexels.com/photos/144248/potatoes-vegetables-erdfrucht-bio-144248.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/potatoes.jpg",
     },
     category: "Vegetables",
     unit: "kg",
@@ -86,7 +90,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Cucumber",
     image: {
-      url: "https://images.pexels.com/photos/2329440/pexels-photo-2329440.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/cucumber.jpg",
     },
     category: "Vegetables",
     unit: "kg",
@@ -97,7 +101,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Broccoli",
     image: {
-      url: "https://media.istockphoto.com/id/518951178/photo/fresh-raw-green-broccoli-in-bowl.jpg?s=612x612&w=0&k=20&c=wP_y_qqs6_hFVsnkE4MCHLNOOdQ11sg5MBuOjg2AygA=",
+      url: "/images/ingredients/broccoli.jpg",
     },
     category: "Vegetables",
     unit: "kg",
@@ -108,7 +112,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Cauliflower",
     image: {
-      url: "https://images.pexels.com/photos/6316515/pexels-photo-6316515.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/cauliflower.jpg",
     },
     category: "Vegetables",
     unit: "piece",
@@ -121,7 +125,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Avocado",
     image: {
-      url: "https://images.pexels.com/photos/557659/pexels-photo-557659.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/avocado.jpg",
     },
     category: "Fruits",
     unit: "piece",
@@ -132,7 +136,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Lemon",
     image: {
-      url: "https://images.pexels.com/photos/1414110/pexels-photo-1414110.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/lemon.jpg",
     },
     category: "Fruits",
     unit: "kg",
@@ -143,7 +147,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Banana",
     image: {
-      url: "https://images.pexels.com/photos/2872755/pexels-photo-2872755.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/banana.jpg",
     },
     category: "Fruits",
     unit: "dozen",
@@ -154,7 +158,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Apple",
     image: {
-      url: "https://images.pexels.com/photos/102104/pexels-photo-102104.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/apple.jpg",
     },
     category: "Fruits",
     unit: "kg",
@@ -165,7 +169,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Orange",
     image: {
-      url: "https://images.pexels.com/photos/42059/citrus-diet-food-fresh-42059.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/orange.jpg",
     },
     category: "Fruits",
     unit: "kg",
@@ -176,7 +180,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Strawberries",
     image: {
-      url: "https://images.pexels.com/photos/46174/strawberries-berries-fruit-freshness-46174.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/strawberries.jpg",
     },
     category: "Fruits",
     unit: "250g",
@@ -187,7 +191,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Mango",
     image: {
-      url: "https://images.pexels.com/photos/918643/pexels-photo-918643.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/mango.jpg",
     },
     category: "Fruits",
     unit: "piece",
@@ -198,7 +202,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Grapes",
     image: {
-      url: "https://images.pexels.com/photos/708777/pexels-photo-708777.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/grapes.jpg",
     },
     category: "Fruits",
     unit: "kg",
@@ -211,7 +215,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Eggs",
     image: {
-      url: "https://images.pexels.com/photos/162712/egg-white-food-protein-162712.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/eggs.jpg",
     },
     category: "Dairy",
     unit: "dozen",
@@ -222,7 +226,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Milk",
     image: {
-      url: "https://images.pexels.com/photos/248412/pexels-photo-248412.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/milk.jpg",
     },
     category: "Dairy",
     unit: "liter",
@@ -233,7 +237,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Cheese",
     image: {
-      url: "https://images.pexels.com/photos/821365/pexels-photo-821365.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/cheese.jpg",
     },
     category: "Dairy",
     unit: "200g",
@@ -244,7 +248,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Butter",
     image: {
-      url: "https://media.istockphoto.com/id/1338222224/photo/butter-blocks-and-pieces-on-wooden-table-copy-space.jpg?s=612x612&w=0&k=20&c=65ZYwALchrY4iXYkfrchnnWKCpuP20TZvXnSSmWnBPM=",
+      url: "/images/ingredients/butter.jpg",
     },
     category: "Dairy",
     unit: "200g",
@@ -255,7 +259,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Yogurt",
     image: {
-      url: "https://media.istockphoto.com/id/177545720/photo/young-beautiful-woman-eating-yogurt-at-home.jpg?s=612x612&w=0&k=20&c=t_n0Aouu_fB5INzRVVYbXX1kwbmFsyZYtgltf6_0d-4=",
+      url: "/images/ingredients/yogurt.jpg",
     },
     category: "Dairy",
     unit: "500g",
@@ -266,7 +270,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Cream",
     image: {
-      url: "https://media.istockphoto.com/id/1494240398/photo/cooking-whipped-cream-with-hand-mixer-heavy-cream-powdered-sugar-ricotta-cheese-top-view-of.jpg?s=612x612&w=0&k=20&c=eimK5mF_jNkqPOdmrgsa_cv3cD-f0IeAufOgOyontsI=",
+      url: "/images/ingredients/cream.jpg",
     },
     category: "Dairy",
     unit: "200ml",
@@ -279,7 +283,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Chicken Breast",
     image: {
-      url: "https://media.istockphoto.com/id/511486326/photo/raw-chicken-fillets-close-up-isolated-on-white.jpg?s=612x612&w=0&k=20&c=ptabozbp4iO9pLZONQqjlUTSUfUl02Df37G19IOIfGU=",
+      url: "/images/ingredients/chicken-breast.jpg",
     },
     category: "Meat",
     unit: "kg",
@@ -290,7 +294,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Ground Beef",
     image: {
-      url: "https://images.pexels.com/photos/128401/pexels-photo-128401.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/ground-beef.jpg",
     },
     category: "Meat",
     unit: "kg",
@@ -301,7 +305,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Lamb Chops",
     image: {
-      url: "https://media.istockphoto.com/id/1367399513/photo/raw-lamb-chop-food-concept-photo.jpg?s=612x612&w=0&k=20&c=92f_fISYv3uWq8FwCvJ6j4E2oSEPy0yeBzx0HeXVBCA=",
+      url: "/images/ingredients/lamb-chops.jpg",
     },
     category: "Meat",
     unit: "kg",
@@ -312,7 +316,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Bacon",
     image: {
-      url: "https://images.pexels.com/photos/1927377/pexels-photo-1927377.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/bacon.jpg",
     },
     category: "Meat",
     unit: "250g",
@@ -323,7 +327,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Pork Tenderloin",
     image: {
-      url: "https://media.istockphoto.com/id/469354734/photo/fresh-and-raw-meat-sirloin-medallions-steaks.jpg?s=612x612&w=0&k=20&c=OH-FtjIgFS2psxomUDTZ450Zc35VvyZCQP2w64cbl_4=",
+      url: "/images/ingredients/pork-tenderloin.jpg",
     },
     category: "Meat",
     unit: "kg",
@@ -334,7 +338,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Turkey",
     image: {
-      url: "https://media.istockphoto.com/id/1042438108/photo/prepared-fresh-raw-chicken-for-cooking-on-a-cutting-wooden-board-top-view-selective-focus.jpg?s=612x612&w=0&k=20&c=XhfTORhlSWkwFc2fp67X2VBqJXOoSqaed29Rtabyq60=",
+      url: "/images/ingredients/turkey.jpg",
     },
     category: "Meat",
     unit: "kg",
@@ -347,7 +351,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Salmon",
     image: {
-      url: "https://media.istockphoto.com/id/187533849/photo/salmon-fillets.jpg?s=612x612&w=0&k=20&c=lrlRXYfXY6588lN8OZwHlrgi9vP440k17pDstvDTaPI=",
+      url: "/images/ingredients/salmon.jpg",
     },
     category: "Seafood",
     unit: "kg",
@@ -358,7 +362,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Shrimp",
     image: {
-      url: "https://images.pexels.com/photos/725992/pexels-photo-725992.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/shrimp.jpg",
     },
     category: "Seafood",
     unit: "kg",
@@ -369,7 +373,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Tuna",
     image: {
-      url: "https://media.istockphoto.com/id/1237538057/photo/raw-tuna-steak-with-ingredients-ready-to-cook.jpg?s=612x612&w=0&k=20&c=zgkjYmWvFo_SXn8U02IwhsL5G9bTg8JzFMpy8l1s65s=",
+      url: "/images/ingredients/tuna.jpg",
     },
     category: "Seafood",
     unit: "kg",
@@ -380,7 +384,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Cod Fish",
     image: {
-      url: "https://media.istockphoto.com/id/1455502757/photo/ceramic-plate-with-fresh-cod-fish-rosemary-lime-salt.jpg?s=612x612&w=0&k=20&c=UCEgRzOPow_TyRA4YS7KSyhqFpwTLeq99ireHu2hylg=",
+      url: "/images/ingredients/cod-fish.jpg",
     },
     category: "Seafood",
     unit: "kg",
@@ -393,7 +397,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Basmati Rice",
     image: {
-      url: "https://images.pexels.com/photos/4110251/pexels-photo-4110251.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/basmati-rice.jpg",
     },
     category: "Grains",
     unit: "kg",
@@ -404,7 +408,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Pasta",
     image: {
-      url: "https://media.istockphoto.com/id/1405668886/photo/yellow-uncooked-penne-rigate-pasta-in-a-bowl.jpg?s=612x612&w=0&k=20&c=-xvn3xZ22r-C3ZjOz6hQmotzWaQWeYWO_IHKagqnTiE=",
+      url: "/images/ingredients/pasta.jpg",
     },
     category: "Grains",
     unit: "500g",
@@ -415,7 +419,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Quinoa",
     image: {
-      url: "https://media.istockphoto.com/id/1440082392/photo/mixed-raw-quinoa-in-bowls-on-a-wooden-background-healthy-and-gluten-free-food.jpg?s=612x612&w=0&k=20&c=jbdTYlIfpFgCSmAk_cobYcBWiL2k4i8pLx4yxUg2U_o=",
+      url: "/images/ingredients/quinoa.jpg",
     },
     category: "Grains",
     unit: "500g",
@@ -426,7 +430,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Oats",
     image: {
-      url: "https://images.pexels.com/photos/543730/pexels-photo-543730.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/oats.jpg",
     },
     category: "Grains",
     unit: "500g",
@@ -439,7 +443,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Black Pepper",
     image: {
-      url: "https://media.istockphoto.com/id/1301622377/photo/ground-black-pepper-in-a-wooden-bowl-and-peppercorns-on-a-white-background-isolated-top-view.jpg?s=612x612&w=0&k=20&c=xPqOOYHRslVzSSlFAyLc9evjCFgLW2oHxgvmw8uR1Nc=",
+      url: "/images/ingredients/black-pepper.jpg",
     },
     category: "Spices",
     unit: "100g",
@@ -450,7 +454,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Cumin",
     image: {
-      url: "https://media.istockphoto.com/id/585162374/photo/cumin-seeds-in-wooden-spoon.jpg?s=612x612&w=0&k=20&c=3HIQc474YlkE4NAkHjWLCAxoWPd04XFC9ig2fn7V5RI=",
+      url: "/images/ingredients/cumin.jpg",
     },
     category: "Spices",
     unit: "100g",
@@ -461,7 +465,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Turmeric",
     image: {
-      url: "https://media.istockphoto.com/id/1164067237/photo/turmeric-roots-and-powder-in-wood-spoon.jpg?s=612x612&w=0&k=20&c=gv4pG5WhnmdNGrpepXb3WC65DEoAz3x2P4oi8Htx64Q=",
+      url: "/images/ingredients/turmeric.jpg",
     },
     category: "Spices",
     unit: "100g",
@@ -472,7 +476,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Cinnamon",
     image: {
-      url: "https://media.istockphoto.com/id/1269840184/photo/scented-spices-background-cinnamon-powder-cinnamon-sticks-star-anise-and-cloves.jpg?s=612x612&w=0&k=20&c=46HCCaLYK0KmgKUc_2Nxfzqqpq86maJzEdD6AeILQJU=",
+      url: "/images/ingredients/cinnamon.jpg",
     },
     category: "Spices",
     unit: "100g",
@@ -485,7 +489,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Olive Oil",
     image: {
-      url: "https://media.istockphoto.com/id/464433694/photo/olive-oil.jpg?s=612x612&w=0&k=20&c=2JGwS4mtdJngCwgdnZfd7PS1l2r5wtzfva2K8zGRBYY=",
+      url: "/images/ingredients/olive-oil.jpg",
     },
     category: "Other",
     unit: "liter",
@@ -496,7 +500,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Honey",
     image: {
-      url: "https://images.pexels.com/photos/1638280/pexels-photo-1638280.jpeg?auto=compress&cs=tinysrgb&w=400",
+      url: "/images/ingredients/honey.jpg",
     },
     category: "Other",
     unit: "500g",
@@ -507,7 +511,7 @@ export const ingredientSeedData: SeedIngredient[] = [
   {
     name: "Soy Sauce",
     image: {
-      url: "https://media.istockphoto.com/id/1184706240/photo/teriyaki-sauce-image-with-chicken-and-broccoli.jpg?s=612x612&w=0&k=20&c=XjemnAAkYB3zG9RQD3hD1TeIqlSFQQ40EZ3sPQ19XYU=",
+      url: "/images/ingredients/soy-sauce.jpg",
     },
     category: "Other",
     unit: "250ml",

@@ -4,6 +4,7 @@ import { eligibility, makeEligibility, toPlannerRecipe } from '@/features/meal-p
 import { SLOT_ORDER } from '@/features/meal-planner/lib/config';
 import { enrichRecipe } from '@/lib/food';
 import { recipeSeedData } from '@/lib/seed/data/recipes';
+import { recipeImageUrl } from '@/lib/seed/recipe-image';
 
 const enriched = plannerPoolRecipes.map((r) => ({ raw: r, e: enrichRecipe({ ingredients: r.ingredients, servings: r.servings }) }));
 const planner = enriched.map(({ raw, e }, i) =>
@@ -35,7 +36,7 @@ describe('planner pool data (data-quality gate)', () => {
     expect(plannerPoolRecipes.length).toBeGreaterThanOrEqual(34);
   });
 
-  it('every recipe has cuisine, tags, steps, a planner-pool tag and an allowed image host', () => {
+  it('every recipe has cuisine, tags, steps, a planner-pool tag and its own local photo named after its title', () => {
     for (const r of plannerPoolRecipes) {
       expect(r.cuisine.length).toBeGreaterThan(2);
       expect(r.tags).toContain('planner-pool');
@@ -43,7 +44,7 @@ describe('planner pool data (data-quality gate)', () => {
       expect(r.ingredients.length).toBeGreaterThanOrEqual(2);
       expect(r.title.length).toBeLessThanOrEqual(100);
       expect(r.description.length).toBeLessThanOrEqual(500);
-      expect(r.image.url).toMatch(/^https:\/\/(images\.pexels\.com|media\.istockphoto\.com)\//);
+      expect(r.image.url, r.title).toBe(recipeImageUrl(r.title));
     }
   });
 

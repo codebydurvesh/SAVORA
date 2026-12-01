@@ -92,7 +92,7 @@ export default function RecipePicker({
                   selectedId === r._id ? 'border-savora-green-400 bg-savora-green-50' : 'border-savora-beige-200 hover:bg-savora-beige-100'
                 )}
               >
-                <img src={r.image?.url} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" loading="lazy" />
+                <img src={r.image?.url} alt={r.title} className="h-12 w-12 shrink-0 rounded-lg object-cover" loading="lazy" />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-savora-brown-800">{r.title}</span>
                   <span className="block truncate text-xs text-savora-brown-400">

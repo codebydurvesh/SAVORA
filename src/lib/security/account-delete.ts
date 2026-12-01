@@ -20,6 +20,8 @@ const MODEL_REGISTRY = [
   'RecipeInteraction',
   'SubstitutionFeedback',
   'AiUsageLog',
+  'CartEvent',
+  'CartSnapshot',
 ];
 
 /** Collections that are never touched generically (handled explicitly or not user-owned). */

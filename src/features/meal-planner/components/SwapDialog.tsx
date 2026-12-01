@@ -60,7 +60,7 @@ export default function SwapDialog({ planId, target, current, onClose, onPick, o
       <ul className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
         {data?.alternatives.map((alt) => (
           <li key={alt.recipe._id} className="flex items-center gap-3 rounded-xl border border-savora-beige-200 p-2.5">
-            <SmartImage src={alt.recipe.image?.url} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+            <SmartImage src={alt.recipe.image?.url} alt={alt.recipe.title} className="h-14 w-14 shrink-0 rounded-lg object-cover" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium text-savora-brown-800">{alt.recipe.title}</p>
               <div className="mt-0.5 flex flex-wrap gap-1">

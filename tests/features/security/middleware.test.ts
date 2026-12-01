@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { middleware } from '@/middleware';
+import { config, middleware } from '@/middleware';
 import { signAccessToken, signRefreshToken } from '@/lib/auth/tokens';
 import { BLOCKED_PATH, SHIELD_DATA_HEADER, SHIELD_SIG_HEADER, verifyBlock } from '@/lib/security/edge-sign';
 
@@ -138,6 +138,25 @@ describe('blocks are signed rewrites to the Node sink', () => {
     expect(small.headers.get('x-middleware-rewrite')).toBeNull();
   });
 
+  it('admin recipe uploads (POST create, PUT edit) get the 5 MB allowance; every other admin / recipe write stays at 100 KB', async () => {
+    const id = '507f1f77bcf86cd799439011';
+    const send = (method: string, path: string, bytes: number) =>
+      middleware(req(path, { method, headers: { origin: ORIGIN, 'content-length': String(bytes) } }));
+    const MB5 = 5 * 1024 * 1024;
+
+    for (const [method, path] of [['POST', '/api/admin/recipes'], ['PUT', `/api/admin/recipes/${id}`]] as const) {
+      expect((await send(method, path, MB5)).headers.get('x-middleware-rewrite'), `${method} ${path} at 5 MB`).toBeNull();
+      expect((await readBlock(await send(method, path, 6 * 1024 * 1024))).block?.status, `${method} ${path} at 6 MB`).toBe(413);
+    }
+    for (const [method, path] of [
+      ['PATCH', `/api/admin/users/${id}`],
+      ['DELETE', `/api/admin/recipes/${id}`],
+      ['PUT', `/api/recipes/${id}`],
+    ] as const) {
+      expect((await readBlock(await send(method, path, MB5))).block, `${method} ${path} at 5 MB`).toMatchObject({ type: 'oversized_payload', status: 413 });
+    }
+  });
+
   it.each([
     ['/recipes?search=%3Cscript%3Ealert(1)%3C/script%3E', 'xss'],
     ['/api/recipes?category[$ne]=zzz', 'nosqli'],
@@ -248,5 +267,48 @@ describe('page gate', () => {
 
   it('forged access tokens do not open protected pages', async () => {
     expect((await middleware(req('/security', { cookie: 'savora_at=eyJhbGciOiJub25lIn0.eyJyb2xlIjoiYWRtaW4ifQ.' }))).status).toBe(307);
+    expect((await middleware(req('/admin', { cookie: 'savora_at=eyJhbGciOiJub25lIn0.eyJyb2xlIjoiYWRtaW4ifQ.' }))).status).toBe(307);
+  });
+});
+
+describe('admin panel page gate (/admin behaves exactly like /security)', () => {
+  it('anonymous visitors are sent to /login with the admin path (and tab) in `next`', async () => {
+    const res = await middleware(req('/admin?tab=users'));
+    expect(res.status).toBe(307);
+    const location = new URL(res.headers.get('location')!);
+    expect(location.pathname).toBe('/login');
+    expect(location.searchParams.get('next')).toBe('/admin?tab=users');
+  });
+
+  it('a verified non-admin access token is sent home, from /admin and any sub-path; an admin gets in', async () => {
+    const user = await signAccessToken({ sub: UID, role: 'user', tv: 0 });
+    const admin = await signAccessToken({ sub: UID, role: 'admin', tv: 0 });
+    for (const path of ['/admin', '/admin?tab=cart', '/admin/users']) {
+      const turnedAway = await middleware(req(path, { cookie: `savora_at=${user}` }));
+      expect(turnedAway.status, path).toBe(307);
+      expect(new URL(turnedAway.headers.get('location')!).pathname, path).toBe('/');
+      expect((await middleware(req(path, { cookie: `savora_at=${admin}` }))).headers.get('location'), path).toBeNull();
+    }
+  });
+
+  it('an admin whose access token merely expired (refresh cookie still valid) is not bounced; AdminGate + the admin APIs decide', async () => {
+    const rt = await signRefreshToken({ sub: UID, tv: 0 });
+    const res = await middleware(req('/admin', { cookie: `savora_at=expired; savora_rt=${rt}` }));
+    expect(res.headers.get('location')).toBeNull();
+    expect(res.status).toBe(200);
+  });
+
+  it('the page gate adds nothing to /api/admin: those routes are not redirected by the edge', async () => {
+    const res = await middleware(req('/api/admin/users?status=blocked&page=2'));
+    expect(res.headers.get('location')).toBeNull();
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+});
+
+describe('static files under /images', () => {
+  it('are outside the matcher, so the shield never runs for them', () => {
+    const re = new RegExp(`^${config.matcher[0]}$`);
+    expect(re.test('/images/ingredients/tomato.jpg')).toBe(false);
+    expect(re.test('/images-gallery')).toBe(true);
   });
 });

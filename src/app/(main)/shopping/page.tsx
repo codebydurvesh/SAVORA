@@ -10,9 +10,6 @@ import { INGREDIENT_CATEGORIES } from '@/lib/constants';
 import { apiFetch } from '@/lib/client/api';
 import type { IngredientDTO } from '@/types/recipe';
 
-const FALLBACK =
-  'https://images.pexels.com/photos/1640777/pexels-photo-1640777.jpeg?auto=compress&cs=tinysrgb&w=400';
-
 /** Ingredient card with quantity selector / cart controls. */
 function IngredientCard({ ingredient }: { ingredient: IngredientDTO }) {
   const { addToCart, getCartItem, incrementQuantity, decrementQuantity } = useCart();
@@ -35,7 +32,6 @@ function IngredientCard({ ingredient }: { ingredient: IngredientDTO }) {
       <div className="relative -mx-6 -mt-6 mb-4 h-40">
         <SmartImage
           src={ingredient.image?.url}
-          fallback={FALLBACK}
           alt={ingredient.name}
           className="h-full w-full rounded-t-2xl object-cover"
         />

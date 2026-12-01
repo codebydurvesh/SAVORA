@@ -4,12 +4,13 @@ import {
   apiHandler,
   escapeRegex,
   ok,
-  parseObject,
   parseQuery,
   readFormData,
 } from '@/lib/api';
 import { INGREDIENT_CATEGORIES } from '@/lib/constants';
 import { deleteImage, uploadImage } from '@/lib/cloudinary';
+import { isPlainText, NO_MARKUP_MESSAGE } from '@/lib/security/markup';
+import { parseFormFields } from '@/lib/security/markup-guard';
 import { Ingredient } from '@/models/Ingredient';
 
 export const runtime = 'nodejs';
@@ -30,26 +31,38 @@ export const GET = apiHandler(async (req) => {
   return { ingredients };
 });
 
+/** Multipart bodies skip the body WAF, so the free-text fields are checked for markup here (stored XSS). */
 const createSchema = z.object({
-  name: z.string({ required_error: 'Ingredient name is required' }).trim().min(1, 'Ingredient name is required').max(80),
+  name: z
+    .string({ required_error: 'Ingredient name is required' })
+    .trim()
+    .min(1, 'Ingredient name is required')
+    .max(80)
+    .refine(isPlainText, NO_MARKUP_MESSAGE),
   category: z.enum(INGREDIENT_CATEGORIES).default('Other'),
-  unit: z.string().trim().min(1).max(30).default('grams'),
+  unit: z.string().trim().min(1).max(30).refine(isPlainText, NO_MARKUP_MESSAGE).default('grams'),
   pricePerUnit: z.coerce.number({ invalid_type_error: 'Price must be a number' }).min(0, 'Price cannot be negative').max(1_000_000),
   stock: z.coerce.number().int().min(0).max(1_000_000).default(100),
-  description: z.string().trim().max(200).optional(),
+  description: z.string().trim().max(200).refine(isPlainText, NO_MARKUP_MESSAGE).optional(),
   imageUrl: z.string().trim().url('imageUrl must be a valid URL').max(1000).refine((u) => u.startsWith('https://'), 'imageUrl must use https').optional(),
 });
 
 /** POST /api/ingredients - admin only. multipart/form-data with an `image` file OR an `imageUrl` field. */
 export const POST = apiHandler(
-  async (req) => {
+  async (req, { user, ip, requestId }) => {
     const form = await readFormData(req);
 
     const fields: Record<string, unknown> = {};
     for (const [key, value] of form.entries()) {
       if (key !== 'image' && typeof value === 'string' && value !== '') fields[key] = value;
     }
-    const input = parseObject(fields, createSchema);
+    const input = await parseFormFields(fields, createSchema, {
+      ip,
+      path: '/api/ingredients',
+      userId: user!.id,
+      userAgent: req.headers.get('user-agent') ?? undefined,
+      requestId,
+    });
 
     const file = form.get('image');
     const hasFile = file instanceof File && file.size > 0;

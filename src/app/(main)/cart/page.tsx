@@ -20,14 +20,15 @@ export default function CartPage() {
     decrementQuantity,
     removeFromCart,
     clearCart,
+    checkout,
   } = useCart();
 
   const [showConfirmation, setShowConfirmation] = useState(false);
 
   const handleConfirmOrder = () => {
     setShowConfirmation(true);
-    // Clear the cart after a short delay (same behaviour as before)
-    setTimeout(() => clearCart(), 500);
+    // Empty the cart after a short delay (same behaviour as before); checkout() also records the purchase for the admin analytics.
+    setTimeout(() => checkout(), 500);
   };
 
   const closeConfirmation = () => setShowConfirmation(false);

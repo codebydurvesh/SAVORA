@@ -6,7 +6,6 @@ import {
   isValidObjectId,
   jsonField,
   ok,
-  parseObject,
   parseQuery,
   readFormData,
 } from '@/lib/api';
@@ -19,6 +18,8 @@ import {
 import { deleteImage, uploadImage } from '@/lib/cloudinary';
 import { getSafeFilterForUser } from '@/features/dietary/server/queries';
 import { enrichRecipe } from '@/lib/food';
+import { isPlainText, NO_MARKUP_MESSAGE } from '@/lib/security/markup';
+import { parseFormFields } from '@/lib/security/markup-guard';
 import { assertSafeImage } from '@/lib/security/upload';
 import { Recipe } from '@/models/Recipe';
 
@@ -85,14 +86,18 @@ export const GET = apiHandler(async (req, { user }) => {
   };
 }, { auth: 'optional' });
 
+/**
+ * Every free-text field of a multipart body goes through `isPlainText`: the body WAF never sees multipart bodies, so
+ * this is what keeps markup (stored XSS) out of the database. Plain `<`, `>`, `&` and quotes remain valid.
+ */
 const ingredientLine = z.object({
-  name: z.string().trim().min(1, 'Ingredient name is required').max(100),
-  quantity: z.string().trim().min(1, 'Ingredient quantity is required').max(60),
+  name: z.string().trim().min(1, 'Ingredient name is required').max(100).refine(isPlainText, NO_MARKUP_MESSAGE),
+  quantity: z.string().trim().min(1, 'Ingredient quantity is required').max(60).refine(isPlainText, NO_MARKUP_MESSAGE),
 });
 
 const stepLine = z.object({
   stepNumber: z.coerce.number().int().min(1).optional(),
-  instruction: z.string().trim().min(1, 'Step instruction is required').max(1000),
+  instruction: z.string().trim().min(1, 'Step instruction is required').max(1000).refine(isPlainText, NO_MARKUP_MESSAGE),
 });
 
 const tagsField = z.preprocess((v) => {
@@ -106,15 +111,21 @@ const tagsField = z.preprocess((v) => {
     }
   }
   return t ? t.split(',').map((s) => s.trim()) : [];
-}, z.array(z.string().trim().min(1).max(30)).max(20));
+}, z.array(z.string().trim().min(1).max(30).refine(isPlainText, NO_MARKUP_MESSAGE)).max(20));
 
 const createRecipeSchema = z.object({
-  title: z.string({ required_error: 'Recipe title is required' }).trim().min(1, 'Recipe title is required').max(100),
+  title: z
+    .string({ required_error: 'Recipe title is required' })
+    .trim()
+    .min(1, 'Recipe title is required')
+    .max(100)
+    .refine(isPlainText, NO_MARKUP_MESSAGE),
   description: z
     .string({ required_error: 'Recipe description is required' })
     .trim()
     .min(1, 'Recipe description is required')
-    .max(500),
+    .max(500)
+    .refine(isPlainText, NO_MARKUP_MESSAGE),
   ingredients: jsonField(z.array(ingredientLine).min(1, 'Add at least one ingredient').max(60)),
   steps: jsonField(z.array(stepLine).min(1, 'Add at least one step').max(60)),
   prepTime: z.coerce.number().int().min(0).max(1440).default(0),
@@ -123,14 +134,22 @@ const createRecipeSchema = z.object({
   difficulty: z.enum(RECIPE_DIFFICULTIES).default('Medium'),
   category: z.enum(RECIPE_CATEGORIES).default('Lunch'),
   dietType: z.enum(RECIPE_DIET_TYPES).default('Balanced'),
-  cuisine: z.string().trim().max(60).optional(),
+  cuisine: z.string().trim().max(60).refine(isPlainText, NO_MARKUP_MESSAGE).optional(),
   tags: tagsField.optional(),
 });
 
 /** POST /api/recipes - multipart/form-data with an `image` file. */
 export const POST = apiHandler(
-  async (req, { user, ip }) => {
+  async (req, { user, ip, requestId }) => {
     const form = await readFormData(req);
+
+    // Text first: the markup check needs no image, and an already-bad request is never scanned or uploaded.
+    const fields: Record<string, unknown> = {};
+    for (const [key, value] of form.entries()) {
+      if (key !== 'image' && typeof value === 'string') fields[key] = value;
+    }
+    const userAgent = req.headers.get('user-agent') ?? undefined;
+    const input = await parseFormFields(fields, createRecipeSchema, { ip, path: '/api/recipes', userId: user!.id, userAgent, requestId });
 
     const file = form.get('image');
     if (!(file instanceof File) || file.size === 0) {
@@ -138,13 +157,7 @@ export const POST = apiHandler(
     }
 
     // polyglot / embedded-code scan (the Cloudinary helper below checks type, size and magic bytes)
-    await assertSafeImage(file, { ip, path: '/api/recipes', userId: user!.id, userAgent: req.headers.get('user-agent') ?? undefined });
-
-    const fields: Record<string, unknown> = {};
-    for (const [key, value] of form.entries()) {
-      if (key !== 'image' && typeof value === 'string') fields[key] = value;
-    }
-    const input = parseObject(fields, createRecipeSchema);
+    await assertSafeImage(file, { ip, path: '/api/recipes', userId: user!.id, userAgent });
 
     const image = await uploadImage(file, { folder: 'savora' });
 

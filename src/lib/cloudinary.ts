@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { v2 as cloudinary } from 'cloudinary';
 import { ApiError } from '@/lib/api/errors';
 
@@ -51,18 +52,43 @@ export async function validateImageFile(file: File): Promise<Buffer> {
   return buffer;
 }
 
-/** Validates then uploads an image File to Cloudinary via upload_stream (no temp files, serverless safe). */
+/**
+ * `Butter Chicken!` -> `butter-chicken`. Only `[a-z0-9-]` survives, so a hint such as `../../x` can never add a path
+ * segment or a file extension to the public id. Falls back to `image` when nothing usable is left (e.g. non-Latin titles).
+ */
+export function slugifyPublicIdHint(hint: string): string {
+  const slug = hint
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '') // strip accents: "Crème" -> "creme"
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '');
+  return slug || 'image';
+}
+
+/**
+ * Validates then uploads an image File to Cloudinary via upload_stream (no temp files, serverless safe).
+ * `publicIdHint` (e.g. a recipe title) gives the asset a readable id `<folder>/<slug>-<4 random hex>`; without it
+ * Cloudinary generates one, exactly as before. With a hint `overwrite` is off so a (very unlikely) id clash can never
+ * replace another recipe's picture.
+ */
 export async function uploadImage(
   file: File,
-  opts: { folder?: string } = {}
+  opts: { folder?: string; publicIdHint?: string } = {}
 ): Promise<{ url: string; publicId: string }> {
   const buffer = await validateImageFile(file);
   ensureConfigured();
+  const hinted = opts.publicIdHint?.trim()
+    ? { public_id: `${slugifyPublicIdHint(opts.publicIdHint)}-${randomBytes(2).toString('hex')}`, overwrite: false }
+    : {};
 
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
         folder: opts.folder ?? 'savora',
+        ...hinted,
         resource_type: 'image',
         allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
         transformation: [{ width: 800, height: 800, crop: 'limit' }],

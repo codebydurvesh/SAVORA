@@ -2,6 +2,7 @@ import type { NextResponse } from 'next/server';
 import { apiHandler, fail, ok } from '@/lib/api';
 import {
   ACCESS_COOKIE,
+  BLOCKED_MESSAGE,
   REFRESH_COOKIE,
   SESSION_HINT_COOKIE,
   accessTtlSec,
@@ -39,6 +40,7 @@ function setAccessOnly(res: NextResponse, access: string): void {
  *   previous token within the grace window -> new access token only, no new refresh token
  *   anything else (an old token replayed after the grace window) -> theft signal: revoke the family,
  *     bump `tokenVersion` (kills every access/refresh token of the user) and log a critical `token_reuse` event.
+ * A user blocked by an administrator is refused before any of that (403).
  */
 export const POST = apiHandler(
   async (req, { ip, requestId }) => {
@@ -56,6 +58,13 @@ export const POST = apiHandler(
       User.findById(claims.sub).select('+refreshTokenHash'),
       RefreshSession.findOne({ familyId: claims.fam, user: claims.sub }),
     ]);
+    if (user?.blocked === true) {
+      // An administrator blocked this account (which also revoked its sessions): no rotation, no grace-window access token.
+      // Cookies are cleared: the account is dead for every tab, so there is no winner of a refresh race to protect.
+      const res = fail(403, BLOCKED_MESSAGE);
+      clearAuthCookies(res);
+      return res;
+    }
     if (!user || !session || session.revokedAt || (user.tokenVersion ?? 0) !== claims.tv) {
       // Do NOT clear cookies here: with two tabs refreshing at once the loser would wipe the winner's new cookies.
       return fail(401, 'Invalid or expired refresh token');

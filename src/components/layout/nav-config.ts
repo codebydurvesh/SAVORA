@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChefHat,
   Compass,
+  LayoutDashboard,
   ListChecks,
   MessageCircle,
   PlusCircle,
@@ -69,6 +70,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/shopping', label: 'Store', description: 'Fresh ingredients', icon: ShoppingBag },
       { href: '/cart', label: 'Cart', description: 'Review your order', icon: ShoppingCart },
     ],
+  },
+  {
+    id: 'admin',
+    label: 'Admin',
+    adminOnly: true,
+    items: [{ href: '/admin', label: 'Admin Panel', description: 'Users, recipes and cart insights', icon: LayoutDashboard }],
   },
   {
     id: 'security',

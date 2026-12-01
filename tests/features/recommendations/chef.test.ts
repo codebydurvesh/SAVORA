@@ -144,13 +144,13 @@ describe('chef rules (pure)', () => {
 });
 
 describe('chef images', () => {
-  it('every pool URL is copied verbatim from the seed recipes (or is the shared fallback) and uses an allow-listed host', () => {
+  it('every pool URL is the local photo of a seed recipe, and the last-resort fallback is the local placeholder', () => {
     const seedUrls = new Set(recipeSeedData.map((r) => r.image.url));
     for (const url of Object.values(CHEF_IMAGES)) {
       expect(seedUrls.has(url)).toBe(true);
-      expect(new URL(url).hostname).toMatch(/^(images\.pexels\.com|media\.istockphoto\.com)$/);
+      expect(url).toMatch(/^\/images\/recipes\/[a-z0-9-]+\.jpg$/);
     }
-    expect(new URL(FALLBACK_CHEF_IMAGE).hostname).toBe('images.pexels.com');
+    expect(FALLBACK_CHEF_IMAGE).toBe('/images/image-placeholder.svg');
   });
   it('picks a dish-appropriate, deterministic image', () => {
     expect(Object.values(CHEF_IMAGES)).toContain(pickChefImage('Creamy Mushroom Pasta', 'Dinner'));
@@ -218,7 +218,7 @@ describe('POST /api/recommendations/chef', () => {
     expect(doc!.dietTags).toContain('vegetarian');
     expect(doc!.ingredients.some((i) => i.foodId)).toBe(true);
     expect(doc!.steps.map((s) => s.stepNumber)).toEqual([1, 2, 3, 4]);
-    expect(new URL(doc!.image.url).hostname).toMatch(/^(images\.pexels\.com|media\.istockphoto\.com)$/);
+    expect(Object.values(CHEF_IMAGES)).toContain(doc!.image.url); // a local /images/recipes/<slug>.jpg photo of the closest seed dish
     expect(await RecipeInteraction.countDocuments({ user: u.user._id, recipe: doc!._id, type: 'like', source: 'chef' })).toBe(1);
   });
 

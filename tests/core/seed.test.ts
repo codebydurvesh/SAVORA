@@ -18,6 +18,7 @@ import { coreSeedModule } from '@/lib/seed/modules/core';
 import { runSeedModules } from '@/lib/seed/runner';
 import { ingredientSeedData } from '@/lib/seed/data/ingredients';
 import { recipeSeedData } from '@/lib/seed/data/recipes';
+import { recipeImageUrl } from '@/lib/seed/recipe-image';
 import { verifyPassword } from '@/lib/auth';
 import { SYSTEM_USER_EMAIL } from '@/lib/constants';
 import { Ingredient } from '@/models/Ingredient';
@@ -34,9 +35,10 @@ describe('seed data (ported from the old controllers)', () => {
     expect(recipeSeedData).toHaveLength(18);
     expect(new Set(ingredientSeedData.map((i) => i.name)).size).toBe(45);
     expect(new Set(recipeSeedData.map((r) => r.title)).size).toBe(18);
-    for (const i of ingredientSeedData) expect(i.image.url).toMatch(/^https:\/\//);
+    // ingredient photos are local files too (/images/ingredients/<name-slug>.jpg; files are checked in ingredient-images.test.ts)
+    for (const i of ingredientSeedData) expect(i.image.url).toMatch(/^\/images\/ingredients\/[a-z0-9-]+\.jpg$/);
     for (const r of recipeSeedData) {
-      expect(r.image.url).toMatch(/^https:\/\//);
+      expect(r.image.url).toBe(recipeImageUrl(r.title)); // /images/recipes/<title-slug>.jpg (files are checked in recipe-images.test.ts)
       expect(r.ingredients.length).toBeGreaterThan(0);
       expect(r.steps.length).toBeGreaterThan(0);
     }

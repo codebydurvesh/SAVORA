@@ -115,7 +115,7 @@ function RecipeMatchCard({ match: m }: { match: RecipeMatch }) {
   return (
     <Card flush hoverable className="flex flex-col overflow-hidden">
       <div className="flex gap-4 p-4">
-        <SmartImage src={m.image} alt="" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
+        <SmartImage src={m.image} alt={m.title} className="h-24 w-24 shrink-0 rounded-xl object-cover" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <Link href={`/recipes/${m.recipeId}`} className="font-serif text-lg font-semibold leading-tight text-savora-brown-800 hover:text-savora-green-600">

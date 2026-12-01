@@ -1,4 +1,4 @@
-export { ACCESS_COOKIE, REFRESH_COOKIE, SESSION_HINT_COOKIE, accessTtlSec, refreshTtlSec, parseDurationSec } from './constants';
+export { ACCESS_COOKIE, REFRESH_COOKIE, SESSION_HINT_COOKIE, BLOCKED_MESSAGE, accessTtlSec, refreshTtlSec, parseDurationSec } from './constants';
 export {
   signAccessToken,
   signRefreshToken,

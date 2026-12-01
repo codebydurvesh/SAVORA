@@ -1,9 +1,10 @@
 import type { SeedRecipe } from '../types';
 
 /**
- * Sample recipes. Ported verbatim from the old backend/src/controllers/recipeController.js (seedRecipes).
- * The only change: `author: systemUser._id` is dropped here - the seed module attaches the system user
- * (savora@recipes.com) as author when inserting.
+ * Sample recipes. Ported from the old backend/src/controllers/recipeController.js (seedRecipes).
+ * Changes: `author: systemUser._id` is dropped here - the seed module attaches the system user
+ * (savora@recipes.com) as author when inserting - and every image is now a local file named after the recipe
+ * (public/images/recipes/<title-slug>.jpg, see ../recipe-image.ts) instead of a hot-linked stock-photo URL.
  */
 export const recipeSeedData: SeedRecipe[] = [
   {
@@ -11,7 +12,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "Fluffy, golden pancakes perfect for a weekend breakfast. Serve with maple syrup and fresh berries for the ultimate morning treat.",
     image: {
-      url: "https://images.pexels.com/photos/376464/pexels-photo-376464.jpeg?auto=compress&cs=tinysrgb&w=800",
+      url: "/images/recipes/classic-pancakes.jpg",
       publicId: "sample-pancakes",
     },
     ingredients: [
@@ -61,7 +62,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A trendy and nutritious breakfast featuring creamy avocado on crispy toast topped with a perfectly poached egg.",
     image: {
-      url: "https://images.pexels.com/photos/1351238/pexels-photo-1351238.jpeg?auto=compress&cs=tinysrgb&w=800",
+      url: "/images/recipes/avocado-toast-with-poached-egg.jpg",
       publicId: "sample-avocado-toast",
     },
     ingredients: [
@@ -109,7 +110,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A classic Caesar salad with juicy grilled chicken, crisp romaine lettuce, parmesan cheese, and homemade croutons.",
     image: {
-      url: "https://images.pexels.com/photos/2097090/pexels-photo-2097090.jpeg?auto=compress&cs=tinysrgb&w=800",
+      url: "/images/recipes/grilled-chicken-caesar-salad.jpg",
       publicId: "sample-caesar-salad",
     },
     ingredients: [
@@ -157,7 +158,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A colorful and healthy stir fry loaded with fresh vegetables in a savory sauce. Ready in under 20 minutes!",
     image: {
-      url: "https://images.pexels.com/photos/262897/pexels-photo-262897.jpeg?auto=compress&cs=tinysrgb&w=800",
+      url: "/images/recipes/vegetable-stir-fry.jpg",
       publicId: "sample-stir-fry",
     },
     ingredients: [
@@ -202,7 +203,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "An authentic Italian pasta dish with crispy pancetta, eggs, parmesan, and black pepper. Simple yet incredibly delicious.",
     image: {
-      url: "https://images.pexels.com/photos/1527603/pexels-photo-1527603.jpeg?auto=compress&cs=tinysrgb&w=800",
+      url: "/images/recipes/spaghetti-carbonara.jpg",
       publicId: "sample-carbonara",
     },
     ingredients: [
@@ -248,7 +249,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A fragrant and creamy Thai curry with vegetables and aromatic herbs. Customize with your choice of protein.",
     image: {
-      url: "https://images.pexels.com/photos/699953/pexels-photo-699953.jpeg?auto=compress&cs=tinysrgb&w=800",
+      url: "/images/recipes/thai-green-curry.jpg",
       publicId: "sample-green-curry",
     },
     ingredients: [
@@ -296,7 +297,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A thick and creamy smoothie bowl topped with fresh fruits, granola, and chia seeds. The perfect healthy breakfast.",
     image: {
-      url: "https://images.pexels.com/photos/1099680/pexels-photo-1099680.jpeg?auto=compress&cs=tinysrgb&w=800",
+      url: "/images/recipes/berry-smoothie-bowl.jpg",
       publicId: "sample-smoothie-bowl",
     },
     ingredients: [
@@ -341,7 +342,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "Delicious Mexican-style tacos with seasoned ground beef, fresh salsa, and all your favorite toppings.",
     image: {
-      url: "https://media.istockphoto.com/id/1333647378/photo/homemade-american-soft-shell-beef-tacos.jpg?s=612x612&w=0&k=20&c=ZHhpFNbH_BO4MaXzmcKLjC4cPRptdXlp6IVUfs1sBEs=",
+      url: "/images/recipes/beef-tacos.jpg",
       publicId: "sample-tacos",
     },
     ingredients: [
@@ -385,7 +386,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "Creamy Italian risotto with sautéed mushrooms, parmesan, and fresh herbs. A comforting and elegant dish.",
     image: {
-      url: "https://images.pexels.com/photos/6419720/pexels-photo-6419720.jpeg?auto=compress&cs=tinysrgb&w=800",
+      url: "/images/recipes/mushroom-risotto.jpg",
       publicId: "sample-risotto",
     },
     ingredients: [
@@ -431,7 +432,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "Decadent individual chocolate cakes with a molten center. An impressive dessert that's easier than you think!",
     image: {
-      url: "https://media.istockphoto.com/id/544716244/photo/warm-chocolate-lava-cake-with-molten-center-and-red-currants.jpg?s=612x612&w=0&k=20&c=i1rRa1x7D1pu-INKabmC21BaU9MC8ZRQdcC7dBLdzUo=",
+      url: "/images/recipes/chocolate-lava-cake.jpg",
       publicId: "sample-lava-cake",
     },
     ingredients: [
@@ -478,7 +479,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A refreshing Mediterranean salad with ripe tomatoes, cucumbers, olives, and feta cheese. Perfect for summer!",
     image: {
-      url: "https://images.pexels.com/photos/1213710/pexels-photo-1213710.jpeg?auto=compress&cs=tinysrgb&w=800",
+      url: "/images/recipes/greek-salad.jpg",
       publicId: "sample-greek-salad",
     },
     ingredients: [
@@ -516,7 +517,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "Moist and delicious banana bread made with ripe bananas. A comforting classic that's perfect with coffee.",
     image: {
-      url: "https://media.istockphoto.com/id/1147312072/photo/banana-bread-loaf-on-wooden-table.jpg?s=612x612&w=0&k=20&c=BWw5Ew5UhpFimfd6_VkfWXPBpuI0XFpm2Yp90C12Oi4=",
+      url: "/images/recipes/banana-bread.jpg",
       publicId: "sample-banana-bread",
     },
     ingredients: [
@@ -564,7 +565,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "Tender chicken pieces in a rich, creamy tomato-based curry sauce. A beloved Indian restaurant favorite.",
     image: {
-      url: "https://media.istockphoto.com/id/1735060474/photo/delicious-creamy-chicken-tikka-masala-surrounded-by-ingredients-close-up-in-a-bowl-horizontal.jpg?s=612x612&w=0&k=20&c=85b5F6-g_zxCWaoccAtMyokWho4L1XdNybUBJZyqszk=",
+      url: "/images/recipes/chicken-tikka-masala.jpg",
       publicId: "sample-tikka-masala",
     },
     ingredients: [
@@ -614,7 +615,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A nourishing bowl filled with roasted vegetables, quinoa, chickpeas, and tahini dressing. Colorful and satisfying!",
     image: {
-      url: "https://media.istockphoto.com/id/878734076/photo/healthy-organic-tofu-and-rice-buddha-bowl.jpg?s=612x612&w=0&k=20&c=RE8aZvjQEsr9r3x07IO5HWbaB2PW6xJC-7D9TnjSs9g=",
+      url: "/images/recipes/veggie-buddha-bowl.jpg",
       publicId: "sample-buddha-bowl",
     },
     ingredients: [
@@ -659,7 +660,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A refreshing Indian yogurt drink blended with sweet mango and cardamom. Perfect for cooling down on hot days.",
     image: {
-      url: "https://media.istockphoto.com/id/1365859011/photo/drink-mango-lassi-in-two-glasses-on-rustic-concrete-table-with-fresh-ripe-cut-manfo-from-above.jpg?s=612x612&w=0&k=20&c=uHnr_0raQDe2sgUYHdP5GSa2raaj3ILG4m1cmFHtVJA=",
+      url: "/images/recipes/mango-lassi.jpg",
       publicId: "sample-mango-lassi",
     },
     ingredients: [
@@ -696,7 +697,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A simple Italian sandwich with fresh mozzarella, ripe tomatoes, basil, and balsamic glaze on crusty bread.",
     image: {
-      url: "https://media.istockphoto.com/id/1449737577/photo/pressed-and-toasted-panini-caprese-with-tomato-mozzarella-and-basil-caprese-panini-sandwich.jpg?s=612x612&w=0&k=20&c=PwBOktstNbfO0n0fXxcGkZKQpZbiB6aASl-sSw_40RA=",
+      url: "/images/recipes/caprese-sandwich.jpg",
       publicId: "sample-caprese",
     },
     ingredients: [
@@ -736,7 +737,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "Succulent shrimp sautéed in garlic butter and white wine, served over linguine. Restaurant quality at home!",
     image: {
-      url: "https://media.istockphoto.com/id/1352567176/photo/homemade-cooked-shrimp-scampi-with-pasta.jpg?s=612x612&w=0&k=20&c=tnsG6m4i8IgZ3wdJ57f8tGivJ-BQwv8OslolWq1KciI=",
+      url: "/images/recipes/shrimp-scampi.jpg",
       publicId: "sample-shrimp-scampi",
     },
     ingredients: [
@@ -783,7 +784,7 @@ export const recipeSeedData: SeedRecipe[] = [
     description:
       "A low-carb alternative to fried rice using cauliflower. Packed with vegetables and Asian flavors!",
     image: {
-      url: "https://media.istockphoto.com/id/1132523140/photo/stir-fried-cauliflower-rice-in-a-bowl.jpg?s=612x612&w=0&k=20&c=Yw8VG2C-b_UHWZRSpCQNra88cwW-W-sW8z7TkKmI-oE=",
+      url: "/images/recipes/keto-cauliflower-fried-rice.jpg",
       publicId: "sample-cauliflower-rice",
     },
     ingredients: [
