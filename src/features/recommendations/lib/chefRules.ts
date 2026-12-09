@@ -5,7 +5,7 @@
  */
 import { normalizeName } from '@/lib/food';
 import type { DietId } from '@/lib/food/types';
-import { CATEGORY_POOLS, CHEF_IMAGES, DISH_RULES, FALLBACK_CHEF_IMAGE } from '../data/chefImages';
+import { CATEGORY_POOLS, CHEF_IMAGES, DISH_RULES, FALLBACK_CHEF_IMAGE, SPECIFIC_RULES } from '../data/chefImages';
 import type { GeneratedRecipe } from '../schemas';
 import type { RecItem } from '../types';
 import { checkIngredientNames, type Constraints } from './constraints';
@@ -101,7 +101,10 @@ export function validateChefRecipe(raw: GeneratedRecipe, ctx: ChefContext): Chef
 export function pickChefImage(title: string, category: string, ingredientNames: string[] = []): string {
   const hay = normalizeName(`${title} ${ingredientNames.join(' ')}`);
   const titleOnly = normalizeName(title);
-  const rule = DISH_RULES.find((r) => r.re.test(titleOnly)) ?? DISH_RULES.find((r) => r.re.test(hay));
+  const rule =
+    SPECIFIC_RULES.find((r) => r.re.test(titleOnly)) ??
+    DISH_RULES.find((r) => r.re.test(titleOnly)) ??
+    DISH_RULES.find((r) => r.re.test(hay));
   const pool = rule?.pool ?? CATEGORY_POOLS[category];
   if (!pool?.length) return FALLBACK_CHEF_IMAGE;
   return CHEF_IMAGES[pool[hashString(title) % pool.length]];

@@ -72,8 +72,8 @@ describe('placeholder and AI chef images', () => {
     expect(FALLBACK_CHEF_IMAGE).toBe(FALLBACK_IMAGE);
   });
 
-  it('every AI Chef pool image is the photo of a core seed recipe', () => {
-    const seedUrls = new Set(recipeSeedData.map((r) => r.image.url));
+  it('every AI Chef pool image is the photo of a seed recipe', () => {
+    const seedUrls = new Set(allSeedRecipes.map((r) => r.image.url));
     for (const url of Object.values(CHEF_IMAGES)) expect(seedUrls.has(url), url).toBe(true);
   });
 });

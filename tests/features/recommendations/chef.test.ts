@@ -8,6 +8,7 @@ vi.mock('@/lib/ai', async () => {
 });
 
 import { POST as chef } from '@/app/api/recommendations/chef/route';
+import { plannerPoolRecipes } from '@/features/meal-planner/data/plannerPool';
 import { CATEGORY_POOLS, CHEF_IMAGES, FALLBACK_CHEF_IMAGE } from '@/features/recommendations/data/chefImages';
 import {
   dietTypeFromTags,
@@ -145,7 +146,7 @@ describe('chef rules (pure)', () => {
 
 describe('chef images', () => {
   it('every pool URL is the local photo of a seed recipe, and the last-resort fallback is the local placeholder', () => {
-    const seedUrls = new Set(recipeSeedData.map((r) => r.image.url));
+    const seedUrls = new Set([...recipeSeedData, ...plannerPoolRecipes].map((r) => r.image.url));
     for (const url of Object.values(CHEF_IMAGES)) {
       expect(seedUrls.has(url)).toBe(true);
       expect(url).toMatch(/^\/images\/recipes\/[a-z0-9-]+\.jpg$/);
@@ -160,6 +161,10 @@ describe('chef images', () => {
     const dessert = pickChefImage('Mystery Surprise', 'Dessert');
     expect(CATEGORY_POOLS.Dessert.map((k) => CHEF_IMAGES[k])).toContain(dessert);
     expect(pickChefImage('Mystery Surprise', 'Nonsense')).toBe(FALLBACK_CHEF_IMAGE);
+    // a title that names a dish we have a verified photo of gets that photo, not a chicken curry for a paneer dish
+    expect(pickChefImage('Paneer Spinach Tomato Curry', 'Dinner')).toBe(CHEF_IMAGES.saagPaneer);
+    expect(pickChefImage('Quick Moong Dal Chilla', 'Breakfast')).toBe(CHEF_IMAGES.chilla);
+    expect(pickChefImage('Cucumber Mint Raita', 'Snack')).toBe(CHEF_IMAGES.raita);
   });
 });
 

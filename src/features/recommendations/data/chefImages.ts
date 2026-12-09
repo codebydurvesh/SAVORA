@@ -24,9 +24,64 @@ export const CHEF_IMAGES = {
   caprese: recipeImageUrl('Caprese Sandwich'),
   scampi: recipeImageUrl('Shrimp Scampi'),
   cauliflowerRice: recipeImageUrl('Keto Cauliflower Fried Rice'),
+  // Photos of the planner-pool dishes whose picture was checked to show exactly that dish. They are only chosen when the
+  // AI dish's TITLE names the dish (SPECIFIC_RULES below), so "Paneer Spinach Curry" gets a paneer photo, not a chicken one.
+  paneerButter: recipeImageUrl('Paneer Butter Masala Bowl'),
+  saagPaneer: recipeImageUrl('Saag Paneer Bowl'),
+  paneerBhurji: recipeImageUrl('Paneer Bhurji with Roti'),
+  paneerTikka: recipeImageUrl('Paneer Tikka Bites'),
+  dalTadka: recipeImageUrl('Dal Tadka with Jeera Rice'),
+  khichdi: recipeImageUrl('Mixed Vegetable Khichdi'),
+  chilla: recipeImageUrl('Moong Dal Chilla'),
+  poha: recipeImageUrl('Vegetable Poha'),
+  rajma: recipeImageUrl('Rajma Chawal'),
+  chole: recipeImageUrl('Chole with Roti'),
+  chickenCurry: recipeImageUrl('Chicken Curry with Rice'),
+  fishCurry: recipeImageUrl('Kerala Fish Curry'),
+  masalaOmelette: recipeImageUrl('Masala Omelette'),
+  eggBhurji: recipeImageUrl('Egg Bhurji'),
+  curdRice: recipeImageUrl('Curd Rice'),
+  lemonRice: recipeImageUrl('Lemon Rice'),
+  pulao: recipeImageUrl('Vegetable Pulao'),
+  raita: recipeImageUrl('Cucumber Raita'),
+  tomatoSoup: recipeImageUrl('Tomato Soup'),
+  alooParatha: recipeImageUrl('Aloo Paratha with Curd'),
+  dhokla: recipeImageUrl('Khaman Dhokla'),
+  makhana: recipeImageUrl('Roasted Makhana'),
+  nuts: recipeImageUrl('Roasted Almonds and Walnuts'),
 } as const;
 
 export type ChefImageKey = keyof typeof CHEF_IMAGES;
+
+/**
+ * Dish-specific rules, tried against the TITLE only and before DISH_RULES. A title that names a dish we have a verified
+ * photo of gets that photo; everything else falls through to the broad keyword pools below.
+ */
+export const SPECIFIC_RULES: { re: RegExp; pool: ChefImageKey[] }[] = [
+  { re: /\b(palak|saag|spinach)\b.*\bpaneer\b|\bpaneer\b.*\b(palak|saag|spinach)\b/, pool: ['saagPaneer'] },
+  { re: /\bpaneer (tikka|skewers?)\b/, pool: ['paneerTikka'] },
+  { re: /\bpaneer (bhurji|scramble)\b/, pool: ['paneerBhurji'] },
+  { re: /\b(paneer|matar paneer|butter masala)\b/, pool: ['paneerButter'] },
+  { re: /\bchicken (curry|masala|gravy)\b/, pool: ['chickenCurry'] },
+  { re: /\b(fish|prawn|shrimp) (curry|masala)\b/, pool: ['fishCurry'] },
+  { re: /\b(rajma|kidney bean)\b/, pool: ['rajma'] },
+  { re: /\b(chole|chana masala|chickpea curry)\b/, pool: ['chole'] },
+  { re: /\bkhichdi\b/, pool: ['khichdi'] },
+  { re: /\b(chilla|cheela)\b/, pool: ['chilla'] },
+  { re: /\b(dal|dhal|lentil)\b/, pool: ['dalTadka'] },
+  { re: /\bpoha\b/, pool: ['poha'] },
+  { re: /\bcurd rice\b/, pool: ['curdRice'] },
+  { re: /\blemon rice\b/, pool: ['lemonRice'] },
+  { re: /\b(pulao|pulav)\b/, pool: ['pulao'] },
+  { re: /\braita\b/, pool: ['raita'] },
+  { re: /\btomato soup\b/, pool: ['tomatoSoup'] },
+  { re: /\bparatha\b/, pool: ['alooParatha'] },
+  { re: /\bdhokla\b/, pool: ['dhokla'] },
+  { re: /\bmakhana\b/, pool: ['makhana'] },
+  { re: /\b(almonds?|walnuts?)\b/, pool: ['nuts'] },
+  { re: /\begg bhurji\b/, pool: ['eggBhurji'] },
+  { re: /\bomelet(te)?\b/, pool: ['masalaOmelette'] },
+];
 
 /** First matching rule wins; the variant inside a pool is chosen by a hash of the title (deterministic). */
 export const DISH_RULES: { re: RegExp; pool: ChefImageKey[] }[] = [
