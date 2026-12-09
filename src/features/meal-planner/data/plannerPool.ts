@@ -130,7 +130,7 @@ export const plannerPoolRecipes: PoolRecipe[] = [
   r('Palak Paneer with Roti', 'Lunch', 'Balanced', 'Punjabi', 'Creamy spinach curry with soft paneer cubes, served with whole-wheat roti.', 15, 25, 3, 'Medium',
     ['Spinach|400 g', 'Paneer|250 g', 'Onion|1 medium', 'Tomato|1 medium', 'Ginger garlic paste|1 tbsp', 'Green chili|1', 'Cumin|1 tsp', 'Garam masala|1/2 tsp', 'Ghee|2 tbsp', 'Atta|150 g', 'Salt|to taste'],
     'Blanch the spinach, then blend with green chili to a smooth puree.;Fry cumin, onion and ginger garlic paste in ghee, add tomato and cook down.;Stir in the puree, salt and garam masala and simmer 8 minutes.;Add the paneer cubes and serve with roti.', ['punjabi', 'high-protein', 'iron-rich']),
-  r('Paneer Tikka Salad Bowl', 'Lunch', 'Keto', 'Indian', 'Grilled marinated paneer over crunchy cucumber, tomato and onion. Low carb and satisfying.', 20, 15, 2, 'Easy',
+  r('Paneer Tikka Salad', 'Lunch', 'Keto', 'Indian', 'Grilled marinated paneer over crunchy cucumber, tomato and onion. Low carb and satisfying.', 20, 15, 2, 'Easy',
     ['Paneer|300 g', 'Yogurt|1/4 cup', 'Chili powder|1 tsp', 'Garam masala|1 tsp', 'Olive oil|3 tbsp', 'Cucumber|1 medium', 'Lettuce|60 g', 'Lemon juice|1 tbsp', 'Salt|to taste'],
     'Marinate paneer cubes in yogurt, chili powder, garam masala and salt for 15 minutes.;Grill or pan-sear in oil until charred at the edges.;Toss the sliced cucumber, tomato and onion with lemon juice and salt.;Top the salad with the paneer.', ['keto', 'high-protein', 'low-carb']),
   r('Tofu Vegetable Stir Fry', 'Lunch', 'Vegan', 'Asian', 'Crisp-tender vegetables and golden tofu in a ginger-garlic soy glaze.', 15, 12, 2, 'Easy',
