@@ -64,7 +64,7 @@ describe('seed recipes classified by the diet engine', () => {
   });
 
   it('legacy "Keto" label vs computed ratio rule: the classifier is the source of truth', () => {
-    const r = recipe('Keto Cauliflower Fried Rice');
+    const r = recipe('Cauliflower Rice Bowl');
     const d = checkDietDetailed(r.parsed, 'keto', { servings: r.servings });
     expect(classifyDiets(r.parsed, { servings: r.servings }).includes('keto')).toBe(d.compliant);
     expect(d.metrics?.netCarbShare).toBeDefined();

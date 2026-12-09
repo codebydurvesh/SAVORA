@@ -780,11 +780,11 @@ export const recipeSeedData: SeedRecipe[] = [
     dietType: "Balanced",
   },
   {
-    title: "Keto Cauliflower Fried Rice",
+    title: "Cauliflower Rice Bowl",
     description:
       "A low-carb alternative to fried rice using cauliflower. Packed with vegetables and Asian flavors!",
     image: {
-      url: "/images/recipes/keto-cauliflower-fried-rice.jpg",
+      url: "/images/recipes/cauliflower-rice-bowl.jpg",
       publicId: "sample-cauliflower-rice",
     },
     ingredients: [

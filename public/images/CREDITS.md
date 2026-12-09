@@ -27,3 +27,4 @@ Replacement photos sourced from Wikimedia Commons (resized to 800px wide). Licen
 | /images/recipes/soya-chunk-curry-with-roti.jpg | Soya Chunks and Roti.jpg | Vaishak1793 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Soya_Chunks_and_Roti.jpg |
 | /images/recipes/tofu-bhurji-toast.jpg | Tofu Benedict - Green Kitchen 2023-12-01.jpg | Andy Li | CC0 | https://commons.wikimedia.org/wiki/File:Tofu_Benedict_-_Green_Kitchen_2023-12-01.jpg |
 | /images/recipes/tofu-moong-chilla.jpg | More pesarattu and ginger chutney (1861384397).jpg | Upendra Kanda | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:More_pesarattu_and_ginger_chutney_(1861384397).jpg |
+| /images/recipes/dal-khichdi.jpg | Vegetable Khichdi 1.jpg | Dolon Prova | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Vegetable_Khichdi_1.jpg |

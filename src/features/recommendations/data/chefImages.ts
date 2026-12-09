@@ -23,7 +23,7 @@ export const CHEF_IMAGES = {
   lassi: recipeImageUrl('Mango Lassi'),
   caprese: recipeImageUrl('Caprese Sandwich'),
   scampi: recipeImageUrl('Shrimp Scampi'),
-  cauliflowerRice: recipeImageUrl('Keto Cauliflower Fried Rice'),
+  cauliflowerRice: recipeImageUrl('Cauliflower Rice Bowl'),
   // Photos of the planner-pool dishes whose picture was checked to show exactly that dish. They are only chosen when the
   // AI dish's TITLE names the dish (SPECIFIC_RULES below), so "Paneer Spinach Curry" gets a paneer photo, not a chicken one.
   paneerButter: recipeImageUrl('Paneer Butter Masala Bowl'),
