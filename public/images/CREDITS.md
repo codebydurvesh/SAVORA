@@ -9,7 +9,6 @@ Replacement photos sourced from Wikimedia Commons (resized to 800px wide). Licen
 | /images/ingredients/soy-sauce.jpg | Bowl of soy sauce, the sequel.jpg | Bodhi Peace | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Bowl_of_soy_sauce,_the_sequel.jpg |
 | /images/recipes/masala-oats-porridge.jpg | Masala Oats by Dr. Raju Kasambe DSCN7840 (4).jpg | Dr. Raju Kasambe | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Masala_Oats_by_Dr._Raju_Kasambe_DSCN7840_(4).jpg |
 | /images/recipes/soya-chilli-fry.jpg | Chilli Soyabean Chunks.JPG | Aindrilachanda | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Chilli_Soyabean_Chunks.JPG |
-| /images/recipes/tofu-chaat-cubes.jpg | Boiled Egg and Veggie Ribbon Salad.jpg | Sannidhishetty | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Boiled_Egg_and_Veggie_Ribbon_Salad.jpg |
 | /images/recipes/baingan-bharta-with-roti.jpg | Baigan ka Bharta.jpg | Devika | CC BY-SA 2.0 | https://commons.wikimedia.org/wiki/File:Baigan_ka_Bharta.jpg |
 | /images/recipes/greek-salad.jpg | Greek Salad Choriatiki.jpg | https://www.flickr.com/photos/zone41/ | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Greek_Salad_Choriatiki.jpg |
 | /images/recipes/broccoli-cheese-bake.jpg | Potato gratin with shrimp and broccoli (379175770).jpg | pelican from Tokyo, Japan | CC BY-SA 2.0 | https://commons.wikimedia.org/wiki/File:Potato_gratin_with_shrimp_and_broccoli_(379175770).jpg |
