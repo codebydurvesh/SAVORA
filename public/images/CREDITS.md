@@ -4,7 +4,7 @@ Replacement photos sourced from Wikimedia Commons (resized to 800px wide). Licen
 
 | Local file | Original file | Author | Licence | Source |
 |---|---|---|---|---|
-| /images/recipes/aloo-matar-with-roti.jpg | Aloo Matar.JPG | Zeel Patel | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Aloo_Matar.JPG |
+| /images/recipes/aloo-matar.jpg | Aloo Matar.JPG | Zeel Patel | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Aloo_Matar.JPG |
 | /images/recipes/chana-dal-tadka-with-roti.jpg | Roti with Chana Dal.jpg | Gaurav Dhwaj Khadka | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Roti_with_Chana_Dal.jpg |
 | /images/ingredients/soy-sauce.jpg | Bowl of soy sauce, the sequel.jpg | Bodhi Peace | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Bowl_of_soy_sauce,_the_sequel.jpg |
 | /images/recipes/masala-oats-porridge.jpg | Masala Oats by Dr. Raju Kasambe DSCN7840 (4).jpg | Dr. Raju Kasambe | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Masala_Oats_by_Dr._Raju_Kasambe_DSCN7840_(4).jpg |
